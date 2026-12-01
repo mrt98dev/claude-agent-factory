@@ -1,4 +1,4 @@
-# Claude Agent Factory (v2.5.0)
+# Claude Agent Factory (v1.0.0)
 
 Bộ công cụ khởi tạo **Nhà máy Agent phân cấp (PM → Lead → Worker)** cho **Claude Code**. Khi chạy `claude` tại dự án, phiên làm việc mặc định là **Agent PM**. PM không tự đọc code hay chọn công nghệ: PM điều phối các Lead khảo sát codebase hoặc đề xuất Tech Stack theo từng mảng của mình, `tech-lead` tổng hợp, và bạn là người quyết định. Sau đó các Lead tự nhân bản Worker chạy song song. Toàn team dùng chung bộ **Core Skills** và thư mục **`.team/`** làm nguồn sự thật duy nhất.
 
