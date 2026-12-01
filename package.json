@@ -1,0 +1,28 @@
+{
+  "name": "@mrt98dev/claude-agent-factory",
+  "version": "2.5.0",
+  "description": "CLI Starter Kit triển khai nhà máy Agent phân cấp (PM → Lead → Worker) cho Claude Code, kèm Core Skills brainstorm, quy trình team và các Tech Stack phổ biến",
+  "bin": {
+    "init-agents": "./bin/init.js",
+    "claude-agent-factory": "./bin/init.js"
+  },
+  "files": [
+    "bin/",
+    "templates/"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "claude-code",
+    "agents",
+    "subagents",
+    "multi-agent",
+    "pm",
+    "skills"
+  ],
+  "license": "MIT"
+}

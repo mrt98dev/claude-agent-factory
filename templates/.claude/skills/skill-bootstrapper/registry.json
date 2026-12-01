@@ -1,0 +1,69 @@
+{
+  "_comment": "Curated skill packs from official / well-known sources, pinned to a commit. Install with: init-agents skills add <pack>. Review each skill before installing — third-party skills run with your permissions.",
+  "sources": {
+    "vercel": { "repo": "vercel-labs/agent-skills", "ref": "5a37a6329fbad3666c3207392a6a7c0110e92efb", "license": "MIT", "tier": "official" },
+    "anthropic": { "repo": "anthropics/skills", "ref": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba", "license": "Apache-2.0 (per skill LICENSE.txt)", "tier": "official" },
+    "flutter": { "repo": "flutter/skills", "ref": "ff6d472ee66dbed566c4500edee460c94fde0a02", "license": "BSD-3-Clause", "tier": "official" },
+    "prisma": { "repo": "prisma/skills", "ref": "b4bebffd0d0c3499c3d342f69380886a28e28880", "license": "MIT", "tier": "official" },
+    "playwright": { "repo": "microsoft/playwright-cli", "ref": "bca79d3697a752a0b7fbfaeb09bcff18b9dab0a2", "license": "Apache-2.0", "tier": "official" },
+    "superpowers": { "repo": "obra/superpowers", "ref": "22f0b463e7a5e579904dd6211a520321035526f7", "license": "MIT", "tier": "community" }
+  },
+  "packs": {
+    "nextjs": {
+      "description": "React / Next.js performance & composition patterns (Vercel) and distinctive frontend design (Anthropic).",
+      "match": ["nextjs", "next", "react", "typescript", "frontend"],
+      "replaces": "stack-nextjs-react-ts",
+      "skills": [
+        { "source": "vercel", "path": "skills/react-best-practices" },
+        { "source": "vercel", "path": "skills/composition-patterns" },
+        { "source": "vercel", "path": "skills/web-design-guidelines" },
+        { "source": "anthropic", "path": "skills/frontend-design" }
+      ]
+    },
+    "react-native": {
+      "description": "React Native best practices (Vercel).",
+      "match": ["react-native", "expo", "mobile"],
+      "skills": [{ "source": "vercel", "path": "skills/react-native-skills" }]
+    },
+    "flutter": {
+      "description": "Official Flutter/Dart skills: architecture, responsive layout, routing, HTTP, widget & integration tests, static analysis.",
+      "match": ["flutter", "dart", "mobile"],
+      "replaces": "stack-flutter-mobile",
+      "skills": [
+        { "source": "flutter", "path": "skills/flutter-apply-architecture-best-practices" },
+        { "source": "flutter", "path": "skills/flutter-build-responsive-layout" },
+        { "source": "flutter", "path": "skills/flutter-setup-declarative-routing" },
+        { "source": "flutter", "path": "skills/flutter-use-http-package" },
+        { "source": "flutter", "path": "skills/flutter-add-widget-test" },
+        { "source": "flutter", "path": "skills/flutter-add-integration-test" },
+        { "source": "flutter", "path": "skills/dart-run-static-analysis" }
+      ]
+    },
+    "prisma": {
+      "description": "Official Prisma ORM skills: client API, CLI and database setup. Add on top of a Node.js backend stack.",
+      "match": ["prisma", "nestjs", "nodejs", "postgres"],
+      "skills": [
+        { "source": "prisma", "path": "prisma-client-api" },
+        { "source": "prisma", "path": "prisma-cli" },
+        { "source": "prisma", "path": "prisma-database-setup" }
+      ]
+    },
+    "e2e": {
+      "description": "Browser E2E testing: Playwright CLI (Microsoft) and webapp-testing (Anthropic, ships Python helper scripts).",
+      "match": ["e2e", "playwright", "qa", "web"],
+      "skills": [
+        { "source": "playwright", "path": "skills/playwright-cli" },
+        { "source": "anthropic", "path": "skills/webapp-testing" }
+      ]
+    },
+    "superpowers": {
+      "description": "Community engineering discipline: verification before completion, systematic debugging, TDD (obra/superpowers).",
+      "match": ["process", "tdd", "debugging"],
+      "skills": [
+        { "source": "superpowers", "path": "skills/verification-before-completion" },
+        { "source": "superpowers", "path": "skills/systematic-debugging" },
+        { "source": "superpowers", "path": "skills/test-driven-development" }
+      ]
+    }
+  }
+}
