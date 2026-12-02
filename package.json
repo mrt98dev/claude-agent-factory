@@ -16,7 +16,8 @@
   },
   "files": [
     "bin/",
-    "templates/"
+    "templates/",
+    "ui/"
   ],
   "scripts": {
     "test": "node --test test/*.test.js",

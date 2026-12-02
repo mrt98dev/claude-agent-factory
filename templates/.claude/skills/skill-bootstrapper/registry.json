@@ -1,69 +1,359 @@
 {
-  "_comment": "Curated skill packs from official / well-known sources, pinned to a commit. Install with: npx @mrt98dev/claude-agent-factory@latest skills add <pack>. Review each skill before installing — third-party skills run with your permissions.",
+  "_comment": "Skill packs installed on demand once the stack is decided (never preinstalled, except find-skills). Remote sources are pinned to a commit. Install: npx -y @mrt98dev/claude-agent-factory@latest skills add <pack>. Skills found on skills.sh: skills add <owner/repo@skill> (auto when popular enough, pinned to the current commit).",
   "sources": {
-    "vercel": { "repo": "vercel-labs/agent-skills", "ref": "5a37a6329fbad3666c3207392a6a7c0110e92efb", "license": "MIT", "tier": "official" },
-    "anthropic": { "repo": "anthropics/skills", "ref": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba", "license": "Apache-2.0 (per skill LICENSE.txt)", "tier": "official" },
-    "flutter": { "repo": "flutter/skills", "ref": "ff6d472ee66dbed566c4500edee460c94fde0a02", "license": "BSD-3-Clause", "tier": "official" },
-    "prisma": { "repo": "prisma/skills", "ref": "b4bebffd0d0c3499c3d342f69380886a28e28880", "license": "MIT", "tier": "official" },
-    "playwright": { "repo": "microsoft/playwright-cli", "ref": "bca79d3697a752a0b7fbfaeb09bcff18b9dab0a2", "license": "Apache-2.0", "tier": "official" },
-    "superpowers": { "repo": "obra/superpowers", "ref": "22f0b463e7a5e579904dd6211a520321035526f7", "license": "MIT", "tier": "community" }
+    "vercel": {
+      "repo": "vercel-labs/agent-skills",
+      "ref": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "license": "MIT",
+      "tier": "official"
+    },
+    "anthropic": {
+      "repo": "anthropics/skills",
+      "ref": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba",
+      "license": "Apache-2.0 (per skill LICENSE.txt)",
+      "tier": "official"
+    },
+    "flutter": {
+      "repo": "flutter/skills",
+      "ref": "ff6d472ee66dbed566c4500edee460c94fde0a02",
+      "license": "BSD-3-Clause",
+      "tier": "official"
+    },
+    "prisma": {
+      "repo": "prisma/skills",
+      "ref": "b4bebffd0d0c3499c3d342f69380886a28e28880",
+      "license": "MIT",
+      "tier": "official"
+    },
+    "playwright": {
+      "repo": "microsoft/playwright-cli",
+      "ref": "bca79d3697a752a0b7fbfaeb09bcff18b9dab0a2",
+      "license": "Apache-2.0",
+      "tier": "official"
+    },
+    "superpowers": {
+      "repo": "obra/superpowers",
+      "ref": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "license": "MIT",
+      "tier": "community"
+    },
+    "vercel-skills": {
+      "repo": "vercel-labs/skills",
+      "ref": "7887433f15139bd89e23094bcdbda0642805b16b",
+      "license": "MIT",
+      "tier": "official"
+    },
+    "bundled": {
+      "repo": "(bundled with claude-agent-factory)",
+      "ref": "bundled",
+      "license": "MIT",
+      "tier": "team"
+    }
   },
   "packs": {
+    "find-skills": {
+      "description": "Search the skills.sh ecosystem (npx skills find) when the project needs a skill that is not installed. Always installed.",
+      "match": [
+        "find-skills"
+      ],
+      "always": true,
+      "skills": [
+        {
+          "source": "vercel-skills",
+          "path": "skills/find-skills"
+        }
+      ]
+    },
     "nextjs": {
       "description": "React / Next.js performance & composition patterns (Vercel) and distinctive frontend design (Anthropic).",
-      "match": ["nextjs", "next", "react", "typescript", "frontend"],
-      "replaces": "stack-nextjs-react-ts",
+      "match": [
+        "nextjs",
+        "next",
+        "react",
+        "typescript",
+        "frontend"
+      ],
       "skills": [
-        { "source": "vercel", "path": "skills/react-best-practices" },
-        { "source": "vercel", "path": "skills/composition-patterns" },
-        { "source": "vercel", "path": "skills/web-design-guidelines" },
-        { "source": "anthropic", "path": "skills/frontend-design" }
-      ]
+        {
+          "source": "vercel",
+          "path": "skills/react-best-practices"
+        },
+        {
+          "source": "vercel",
+          "path": "skills/composition-patterns"
+        },
+        {
+          "source": "vercel",
+          "path": "skills/web-design-guidelines"
+        },
+        {
+          "source": "anthropic",
+          "path": "skills/frontend-design"
+        }
+      ],
+      "detect": {
+        "deps": [
+          "next",
+          "react-dom"
+        ]
+      }
     },
     "react-native": {
       "description": "React Native best practices (Vercel).",
-      "match": ["react-native", "expo", "mobile"],
-      "skills": [{ "source": "vercel", "path": "skills/react-native-skills" }]
+      "match": [
+        "react-native",
+        "expo",
+        "mobile"
+      ],
+      "skills": [
+        {
+          "source": "vercel",
+          "path": "skills/react-native-skills"
+        }
+      ],
+      "detect": {
+        "deps": [
+          "react-native",
+          "expo"
+        ]
+      }
     },
     "flutter": {
       "description": "Official Flutter/Dart skills: architecture, responsive layout, routing, HTTP, widget & integration tests, static analysis.",
-      "match": ["flutter", "dart", "mobile"],
-      "replaces": "stack-flutter-mobile",
+      "match": [
+        "flutter",
+        "dart",
+        "mobile"
+      ],
       "skills": [
-        { "source": "flutter", "path": "skills/flutter-apply-architecture-best-practices" },
-        { "source": "flutter", "path": "skills/flutter-build-responsive-layout" },
-        { "source": "flutter", "path": "skills/flutter-setup-declarative-routing" },
-        { "source": "flutter", "path": "skills/flutter-use-http-package" },
-        { "source": "flutter", "path": "skills/flutter-add-widget-test" },
-        { "source": "flutter", "path": "skills/flutter-add-integration-test" },
-        { "source": "flutter", "path": "skills/dart-run-static-analysis" }
-      ]
+        {
+          "source": "flutter",
+          "path": "skills/flutter-apply-architecture-best-practices"
+        },
+        {
+          "source": "flutter",
+          "path": "skills/flutter-build-responsive-layout"
+        },
+        {
+          "source": "flutter",
+          "path": "skills/flutter-setup-declarative-routing"
+        },
+        {
+          "source": "flutter",
+          "path": "skills/flutter-use-http-package"
+        },
+        {
+          "source": "flutter",
+          "path": "skills/flutter-add-widget-test"
+        },
+        {
+          "source": "flutter",
+          "path": "skills/flutter-add-integration-test"
+        },
+        {
+          "source": "flutter",
+          "path": "skills/dart-run-static-analysis"
+        }
+      ],
+      "detect": {
+        "files": [
+          "pubspec.yaml"
+        ]
+      }
     },
     "prisma": {
       "description": "Official Prisma ORM skills: client API, CLI and database setup. Add on top of a Node.js backend stack.",
-      "match": ["prisma", "nestjs", "nodejs", "postgres"],
+      "match": [
+        "prisma",
+        "nestjs",
+        "nodejs",
+        "postgres"
+      ],
       "skills": [
-        { "source": "prisma", "path": "prisma-client-api" },
-        { "source": "prisma", "path": "prisma-cli" },
-        { "source": "prisma", "path": "prisma-database-setup" }
-      ]
+        {
+          "source": "prisma",
+          "path": "prisma-client-api"
+        },
+        {
+          "source": "prisma",
+          "path": "prisma-cli"
+        },
+        {
+          "source": "prisma",
+          "path": "prisma-database-setup"
+        }
+      ],
+      "detect": {
+        "deps": [
+          "prisma",
+          "@prisma/client"
+        ],
+        "files": [
+          "prisma/schema.prisma"
+        ]
+      }
     },
     "e2e": {
       "description": "Browser E2E testing: Playwright CLI (Microsoft) and webapp-testing (Anthropic, ships Python helper scripts).",
-      "match": ["e2e", "playwright", "qa", "web"],
+      "match": [
+        "e2e",
+        "playwright",
+        "qa",
+        "web"
+      ],
       "skills": [
-        { "source": "playwright", "path": "skills/playwright-cli" },
-        { "source": "anthropic", "path": "skills/webapp-testing" }
-      ]
+        {
+          "source": "playwright",
+          "path": "skills/playwright-cli"
+        },
+        {
+          "source": "anthropic",
+          "path": "skills/webapp-testing"
+        }
+      ],
+      "detect": {
+        "deps": [
+          "@playwright/test",
+          "playwright"
+        ]
+      }
     },
     "superpowers": {
       "description": "Community engineering discipline: verification before completion, systematic debugging, TDD (obra/superpowers).",
-      "match": ["process", "tdd", "debugging"],
+      "match": [
+        "process",
+        "tdd",
+        "debugging"
+      ],
       "skills": [
-        { "source": "superpowers", "path": "skills/verification-before-completion" },
-        { "source": "superpowers", "path": "skills/systematic-debugging" },
-        { "source": "superpowers", "path": "skills/test-driven-development" }
+        {
+          "source": "superpowers",
+          "path": "skills/verification-before-completion"
+        },
+        {
+          "source": "superpowers",
+          "path": "skills/systematic-debugging"
+        },
+        {
+          "source": "superpowers",
+          "path": "skills/test-driven-development"
+        }
+      ]
+    },
+    "nestjs": {
+      "description": "Team conventions for Node.js (NestJS / Express / Fastify) with PostgreSQL. Add `prisma` if Prisma is used.",
+      "match": [
+        "nestjs",
+        "node",
+        "nodejs",
+        "express",
+        "fastify",
+        "postgres",
+        "postgresql"
+      ],
+      "detect": {
+        "deps": [
+          "@nestjs/core",
+          "express",
+          "fastify",
+          "koa",
+          "hono",
+          "pg"
+        ]
+      },
+      "skills": [
+        {
+          "source": "bundled",
+          "path": "stack-nodejs-nestjs-pg"
+        }
+      ]
+    },
+    "laravel": {
+      "description": "Team conventions for Laravel / PHP.",
+      "match": [
+        "laravel",
+        "php"
+      ],
+      "detect": {
+        "files": [
+          "artisan"
+        ]
+      },
+      "skills": [
+        {
+          "source": "bundled",
+          "path": "stack-laravel-php"
+        }
+      ]
+    },
+    "fastapi": {
+      "description": "Team conventions for Python / FastAPI.",
+      "match": [
+        "fastapi",
+        "python"
+      ],
+      "detect": {
+        "text": {
+          "pyproject.toml": "fastapi",
+          "requirements.txt": "fastapi"
+        }
+      },
+      "skills": [
+        {
+          "source": "bundled",
+          "path": "stack-python-fastapi"
+        }
+      ]
+    },
+    "docker": {
+      "description": "Team conventions for Dockerfiles, compose, environments and deployment.",
+      "match": [
+        "docker",
+        "devops",
+        "compose"
+      ],
+      "detect": {
+        "files": [
+          "Dockerfile",
+          "docker-compose.yml",
+          "docker-compose.yaml",
+          "compose.yaml"
+        ]
+      },
+      "skills": [
+        {
+          "source": "bundled",
+          "path": "stack-docker-devops"
+        }
       ]
     }
+  },
+  "autoInstall": {
+    "minInstalls": 1000,
+    "trustedOwners": [
+      "anthropics",
+      "vercel-labs",
+      "vercel",
+      "microsoft",
+      "github",
+      "google",
+      "google-gemini",
+      "firebase",
+      "openai",
+      "flutter",
+      "dart-lang",
+      "prisma",
+      "supabase",
+      "stripe",
+      "cloudflare",
+      "expo",
+      "getsentry",
+      "hashicorp",
+      "mongodb",
+      "redis",
+      "shopify",
+      "semgrep"
+    ],
+    "_note": "A skills.sh skill installs automatically when it has at least minInstalls installs AND (it ships no executable files OR its owner is in trustedOwners). Otherwise `skills add-any` (asks the User)."
   }
 }

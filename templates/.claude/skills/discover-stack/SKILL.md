@@ -18,6 +18,9 @@ Use in Phase 0. Each Lead runs it **only for the domain in their brief**; `tech-
 | `devops-lead` | CI workflows, Dockerfiles/compose, environments, deploy targets, secrets handling |
 
 ## Steps
+{{#gitnexus}}
+0. **Large repo (≈300+ source files) or monorepo:** apply `code-graph` first — `query` the main concepts and read the processes resource to map modules and execution flows, then confirm with a few files.
+{{/gitnexus}}
 1. Read the manifests and config for your domain: `package.json`, `composer.json`, `pubspec.yaml`, `pyproject.toml`, `requirements.txt`, `go.mod`, `Cargo.toml`, `pom.xml`, `build.gradle`, `Dockerfile`, `docker-compose.yml`, `.github/workflows/*`, etc. Sample 2–3 representative source files to learn real conventions — do not guess from file names.
 2. Run read-only commands to confirm versions and commands where cheap (`node -v`, `npm run` to list scripts, `php artisan --version`). Never install anything.
 3. Match against `.claude/skills/` and the packs in `.claude/skills/skill-bootstrapper/registry.json` (each pack's `match` keywords).

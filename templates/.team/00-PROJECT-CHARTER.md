@@ -1,5 +1,7 @@
 # 00 - PROJECT CHARTER
 
+> **Version:** 0.1 · **Updated:** - · **By:** - · history: `.team/CHANGELOG.md`
+
 - **Project name:** (TBD)
 - **Goal / core problem:** (TBD)
 - **Initial scope:** (TBD)

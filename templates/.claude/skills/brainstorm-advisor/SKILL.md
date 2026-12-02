@@ -25,7 +25,7 @@ Use when the project is new, has no stack yet, or the User wants ideas. The prop
 - Questions that would change your recommendation.
 
 ## Synthesis (`tech-lead`)
-1. Inventory available skills: the `stack-*` folders and other skills in `.claude/skills/`, plus the packs in `.claude/skills/skill-bootstrapper/registry.json`.
+1. Inventory skill coverage: the packs in `.claude/skills/skill-bootstrapper/registry.json` (team packs and official packs — installed only after the decision) and, for anything missing, a quick `npx skills find <stack>` via `find-skills`.
 2. Combine the domain recommendations into **2–3 coherent full-stack options** (choices must work together). Verify current stable versions and known issues with WebSearch/WebFetch.
 3. For each option: **Stack**, **Best when**, **Pros**, **Cons / trade-offs**, **Cost & delivery speed**, **Skills/packs it would use**, **Which Leads preferred it**.
 4. Recommend one, and say plainly where Leads disagreed.

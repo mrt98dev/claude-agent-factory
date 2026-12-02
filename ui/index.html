@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Factory</title>
+<style>
+/* Warm, document-style theme: serif display headings, quiet sans body, clay accent. */
+:root{
+  --serif:"Iowan Old Style","Charter","Source Serif Pro","Georgia",serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+  --bg:#faf9f5;--surface:#ffffff;--raised:#f5f4ed;--ink:#141413;--ink-2:#3d3d3a;--muted:#5e5d59;--faint:#87867f;
+  --line:#e8e6dc;--line-2:#dedcd1;--accent:#c6613f;--accent-soft:rgba(217,119,87,.12);--accent-line:rgba(217,119,87,.45);
+  --brief:#c6613f;--report:#4f8572;--user:#4f7fae;--warn:#b5651d;--bad:#bf4d43;--ok:#4f8572;
+  --mine:#f0eee6;--shadow:0 4px 20px rgba(0,0,0,.04);
+}
+:root[data-theme="dark"]{
+  --bg:#141413;--surface:#1a1918;--raised:#1f1e1d;--ink:#faf9f5;--ink-2:#e8e6dc;--muted:#b0aea5;--faint:#87867f;
+  --line:#30302e;--line-2:#3d3d3a;--accent:#d4a27f;--accent-soft:rgba(217,119,87,.12);--accent-line:rgba(217,119,87,.4);
+  --brief:#d97757;--report:#7fb4a1;--user:#8fb3d9;--warn:#d9a25b;--bad:#e07a70;--ok:#7fb4a1;--mine:#262624;--shadow:none;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141413;--surface:#1a1918;--raised:#1f1e1d;--ink:#faf9f5;--ink-2:#e8e6dc;--muted:#b0aea5;--faint:#87867f;
+  --line:#30302e;--line-2:#3d3d3a;--accent:#d4a27f;--accent-soft:rgba(217,119,87,.12);--accent-line:rgba(217,119,87,.4);
+  --brief:#d97757;--report:#7fb4a1;--user:#8fb3d9;--warn:#d9a25b;--bad:#e07a70;--ok:#7fb4a1;--mine:#262624;--shadow:none;
+}}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.6 var(--sans);display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
+button,select,textarea{font:inherit;color:inherit}
+code,pre{font-family:var(--mono);font-size:12.5px}
+code{background:var(--raised);border:1px solid var(--line);padding:1px 6px;border-radius:6px}
+
+/* top bar */
+.topbar{display:flex;align-items:center;gap:14px;padding:12px 24px;border-bottom:1px solid var(--line);background:var(--bg);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:8px;font-family:var(--serif);font-size:18px;letter-spacing:-.01em}
+.brand .mark{width:18px;height:18px;color:var(--accent)}
+.crumb{color:var(--faint);font-size:13px}.crumb b{color:var(--muted);font-weight:500}
+.spacer{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:var(--surface)}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--faint)}.live-dot.on{background:var(--ok)}
+.ghost{background:none;border:1px solid var(--line);border-radius:10px;padding:5px 10px;cursor:pointer;color:var(--muted)}
+.ghost:hover{border-color:var(--line-2);color:var(--ink)}
+
+/* layout */
+.layout{flex:1;display:grid;grid-template-columns:260px minmax(0,1fr) 400px;min-height:0}
+aside.nav{border-right:1px solid var(--line);overflow:auto;padding:22px 14px 24px}
+main.doc{overflow:auto;min-height:0}
+aside.assistant{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--bg)}
+
+/* sidebar (team) */
+.nav-group{margin:0 0 22px}
+.nav-title{font-weight:600;font-size:13.5px;color:var(--ink);padding:0 12px 6px;display:flex;justify-content:space-between;align-items:baseline}
+.nav-title:not(:first-child){margin-top:18px}
+.nav-title small{font-weight:400;color:var(--faint);font-size:12px}
+.agent{display:flex;align-items:center;gap:9px;padding:6px 12px;border-radius:12px;cursor:pointer;color:var(--muted);font-size:14px;font-weight:500}
+.agent:hover{color:var(--ink)}
+.agent.sel{background:var(--accent-soft);color:var(--accent)}
+.agent .dot{width:7px;height:7px;border-radius:50%;flex:none;background:var(--line-2)}
+.agent.running .dot{background:var(--ok);animation:pulse 1.6s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(79,133,114,.55)}70%{box-shadow:0 0 0 6px rgba(79,133,114,0)}100%{box-shadow:0 0 0 0 rgba(79,133,114,0)}}
+.agent .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agent .meta{font-size:11.5px;color:var(--faint);font-weight:400;white-space:nowrap}
+.agent.child{padding-left:28px}
+.task{display:flex;gap:8px;align-items:baseline;padding:5px 12px;font-size:13.5px;color:var(--muted)}
+.task .id{font-family:var(--mono);font-size:12px;color:var(--ink-2);min-width:48px}
+.task .ds{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{font-size:11px;border-radius:999px;padding:1px 8px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.tag.Review{border-color:var(--accent-line);color:var(--accent)}.tag.Done{border-color:transparent;background:var(--raised)}
+.tag.Blocked{border-color:var(--bad);color:var(--bad)}.tag.In.Progress,.tag.InProgress{color:var(--ok);border-color:var(--ok)}
+
+/* document column (conversation) */
+.doc-inner{max-width:780px;margin:0 auto;padding:40px 40px 80px}
+.eyebrow{font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);font-weight:500;margin:0 0 8px}
+h1{font-family:var(--serif);font-weight:400;font-size:38px;line-height:1.15;letter-spacing:-.015em;margin:0 0 10px}
+.lede{color:var(--muted);font-size:16.5px;margin:0 0 22px}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 26px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.toolbar select{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:5px 10px}
+.stat{font-size:13px;color:var(--faint)}.stat b{color:var(--ink-2);font-weight:600}
+.ev{margin:0 0 22px}
+.ev .hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--faint);margin-bottom:6px}
+.ev .who{color:var(--ink);font-weight:600}.ev .arr{color:var(--faint)}
+.ev .kind{font-size:11px;letter-spacing:.05em;text-transform:uppercase;font-weight:600}
+.model-chip{font-size:11px;border:1px solid var(--line-2);border-radius:999px;padding:0 7px;color:var(--muted)}
+.model-chip.opus,.model-chip.fable{border-color:var(--accent-line);color:var(--accent)}
+.k-brief .kind{color:var(--brief)}.k-report .kind{color:var(--report)}.k-user .kind,.k-reply .kind{color:var(--user)}
+.card{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--line-2);border-radius:16px;padding:14px 18px;white-space:pre-wrap;word-break:break-word;color:var(--ink-2);max-height:11.5em;overflow:hidden;cursor:pointer;position:relative;box-shadow:var(--shadow)}
+.card.open{max-height:none}
+.card:not(.open)::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2.2em;background:linear-gradient(transparent,var(--surface));border-radius:0 0 16px 16px;pointer-events:none}
+.card.short::after{display:none}
+.k-brief .card{border-left-color:var(--brief)}.k-report .card{border-left-color:var(--report)}.k-user .card,.k-reply .card{border-left-color:var(--user)}
+.card .ttl{font-weight:600;color:var(--ink);margin-bottom:4px;white-space:normal}
+.ev.sys{margin:-8px 0 18px;font-size:12.5px;color:var(--faint);display:flex;align-items:center;gap:8px}
+.ev.sys.doc::before{background:var(--accent)}
+.ev.sys .warn{color:var(--warn)}
+.ev.sys::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--line-2)}
+.empty{border:1px dashed var(--line-2);border-radius:16px;padding:28px;color:var(--muted);text-align:center}
+
+/* assistant panel (chat with PM) */
+.as-head{display:flex;align-items:center;gap:8px;padding:16px 18px;border-bottom:1px solid var(--line)}
+.as-head h2{font-family:var(--serif);font-weight:400;font-size:20px;margin:0;flex:1}
+.chat{flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px;min-height:0}
+.msg{white-space:pre-wrap;word-break:break-word;color:var(--ink-2);line-height:1.6}
+.msg.me{align-self:flex-end;max-width:88%;background:var(--mine);border-radius:16px;padding:9px 14px;color:var(--ink)}
+.msg.tool{font-size:12.5px;color:var(--faint);font-family:var(--mono)}
+.msg.err{color:var(--bad);font-size:13.5px}
+.msg.done{font-size:12px;color:var(--faint);border-top:1px solid var(--line);padding-top:6px}
+.perm{border:1px solid var(--accent-line);background:var(--accent-soft);border-radius:16px;padding:12px 14px}
+.perm .q{font-weight:600;color:var(--ink)}.perm pre{white-space:pre-wrap;word-break:break-all;margin:8px 0 10px;max-height:10em;overflow:auto;color:var(--ink-2)}
+.perm .row{display:flex;gap:8px}
+.btn{border-radius:10px;padding:6px 14px;cursor:pointer;border:1px solid var(--line-2);background:var(--surface)}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:default}
+.hint{font-size:12.5px;color:var(--faint);padding:0 18px 6px}
+form.ask{margin:0 14px 14px;border:1px solid var(--line-2);background:var(--surface);border-radius:20px;padding:10px 10px 10px 16px;display:flex;align-items:flex-end;gap:8px;box-shadow:var(--shadow)}
+form.ask:focus-within{border-color:var(--accent-line)}
+form.ask textarea{flex:1;border:0;outline:0;background:none;resize:none;height:44px;max-height:160px;line-height:1.5}
+.send-btn{width:32px;height:32px;border-radius:10px;border:0;background:var(--ink);color:var(--bg);cursor:pointer;display:grid;place-items:center;flex:none}
+.send-btn:disabled{opacity:.35;cursor:default}
+
+@media (max-width:1100px){.layout{grid-template-columns:220px minmax(0,1fr)}aside.assistant{grid-column:1/-1;border-left:0;border-top:1px solid var(--line);min-height:420px}}
+@media (max-width:720px){.layout{display:flex;flex-direction:column;overflow:auto}main.doc{order:1}aside.assistant{order:2;min-height:480px}aside.nav{order:3;border-right:0;border-top:1px solid var(--line)}.doc-inner{padding:24px 16px 40px}h1{font-size:30px}.topbar{padding:10px 16px}main.doc{overflow:visible}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M14 17.5h7M17.5 14v7"/></svg>
+    Agent Factory
+  </div>
+  <span class="crumb">/ <b id="project">project</b></span>
+  <span class="spacer"></span>
+  <span class="pill"><span class="live-dot" id="live"></span><span id="liveText">connecting</span></span>
+  <span class="pill" id="lang" hidden></span>
+  <button class="ghost" id="theme" title="Toggle light/dark">◐</button>
+</header>
+
+<div class="layout">
+  <aside class="nav">
+    <div class="nav-group" id="team"></div>
+    <div class="nav-group">
+      <div class="nav-title">Tasks <small id="taskCounts"></small></div>
+      <div id="tasks"></div>
+    </div>
+  </aside>
+
+  <main class="doc" id="docScroll">
+    <div class="doc-inner">
+      <p class="eyebrow">Team activity</p>
+      <h1 id="title">Conversation</h1>
+      <p class="lede" id="status">Briefs from managers to their team and reports back, as they happen.</p>
+      <div class="toolbar">
+        <select id="filter"><option value="">All agents</option></select>
+        <span class="stat" id="stats"></span>
+        <span class="spacer"></span>
+        <span class="stat" id="session"></span>
+      </div>
+      <div id="timeline"><div class="empty">No activity yet. Talk to the PM (in the panel on the right or in <code>claude</code>) and the briefs and reports between agents will appear here.</div></div>
+    </div>
+  </main>
+
+  <aside class="assistant">
+    <div class="as-head">
+      <h2>Chat with PM</h2>
+      <button class="ghost" id="stop" disabled>Stop</button>
+      <button class="ghost" id="new">New chat</button>
+    </div>
+    <div class="chat" id="chat"></div>
+    <div class="hint" id="hint">Enter to send · Shift+Enter for a new line</div>
+    <form class="ask" id="send">
+      <textarea id="msg" placeholder="Ask the PM…" rows="2"></textarea>
+      <button class="send-btn" id="go" aria-label="Send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+    </form>
+  </aside>
+</div>
+
+<script>
+const TOKEN = '__TOKEN__', CHAT = '__CHAT__';
+const PARENT = { 'be-dev': 'be-lead', 'fe-dev': 'fe-lead', 'qa-tester': 'qa-lead' };
+const GROUPS = [
+  ['Management', ['pm']],
+  ['Leads', ['ba-lead', 'design-lead', 'tech-lead', 'be-lead', 'be-dev', 'fe-lead', 'fe-dev', 'qa-lead', 'qa-tester']],
+  ['Independent', ['code-reviewer', 'devops-lead']],
+];
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const fmtTok = (n) => n >= 1e6 ? (n/1e6).toFixed(1)+'M' : n >= 1e3 ? (n/1e3).toFixed(1)+'k' : String(n);
+const time = (ts) => ts ? new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+
+// theme: follows the OS unless the viewer picks one (remembered per browser)
+(function () {
+  let t = null; try { t = localStorage.getItem('af-theme'); } catch {}
+  if (t) document.documentElement.dataset.theme = t;
+  $('theme').onclick = () => {
+    const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    const next = dark ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('af-theme', next); } catch {}
+  };
+})();
+
+let state = { team: { agents: [], tasks: [] }, events: [], usage: {} };
+const active = new Map();
+const openBriefs = new Map();
+let selected = '';
+
+function trackActivity(e) {
+  if (e.type === 'start') active.set(e.agent, (active.get(e.agent) || 0) + 1);
+  if (e.type === 'stop') active.set(e.agent, Math.max(0, (active.get(e.agent) || 0) - 1));
+  if (e.type === 'brief' && e.toolUseId) openBriefs.set(e.toolUseId, e.to);
+  if (e.type === 'report' && e.toolUseId) openBriefs.delete(e.toolUseId);
+}
+const isRunning = (a) => (active.get(a) || 0) > 0 || [...openBriefs.values()].includes(a);
+
+function renderTeam() {
+  const box = $('team'); box.textContent = '';
+  const known = new Set(state.team.agents.map((a) => a.name));
+  const grouped = new Set(GROUPS.flatMap((g) => g[1]));
+  const groups = GROUPS.map(([t, list]) => [t, list.filter((n) => known.has(n))]);
+  const other = [...known].filter((n) => !grouped.has(n)); if (other.length) groups.push(['Other', other]);
+  let total = 0;
+  for (const [title, names] of groups) {
+    if (!names.length) continue;
+    const head = el('div', 'nav-title', title); box.append(head);
+    for (const name of names) {
+      const a = state.team.agents.find((x) => x.name === name);
+      const u = state.usage[name]; const tok = u ? u.input + u.output + u.cacheRead + u.cacheWrite : 0; total += tok;
+      const row = el('div', 'agent' + (PARENT[name] ? ' child' : '') + (isRunning(name) ? ' running' : '') + (selected === name ? ' sel' : ''));
+      row.append(el('span', 'dot'), el('span', 'nm', name), el('span', 'meta', tok ? fmtTok(tok) : a.model));
+      row.title = `${a.model}${tok ? ' · ' + fmtTok(tok) + ' tokens' : ''}\n${a.description}`;
+      row.onclick = () => { selected = selected === name ? '' : name; $('filter').value = selected; renderTeam(); renderTimeline(); };
+      box.append(row);
+    }
+    head.append(el('small', '', ''));
+  }
+  const first = box.querySelector('.nav-title small'); if (first && total) first.textContent = fmtTok(total) + ' tokens';
+  const f = $('filter'); const cur = f.value;
+  const names = [...known];
+  if (f.options.length !== names.length + 1) { f.length = 1; for (const n of names) f.append(new Option(n, n)); }
+  f.value = cur;
+  const briefs = state.events.filter((e) => e.type === 'brief').length;
+  const running = names.filter(isRunning).length;
+  $('stats').textContent = '';
+  $('stats').append(el('b', '', String(briefs)), document.createTextNode(` briefs · `), el('b', '', String(running)), document.createTextNode(` working now`));
+}
+
+const KIND = { brief: 'Brief', report: 'Report', user: 'Message', reply: 'Reply' };
+function eventNode(e) {
+  if (e.type === 'doc') {
+    const n = el('div', 'ev sys doc');
+    n.append(document.createTextNode(`${time(e.ts)} · ${e.agent} updated `), el('code', '', e.file), document.createTextNode(` ${e.from ? 'v' + e.from : 'new'} → ${e.to ? 'v' + e.to : '?'}`));
+    if (e.from && e.to && e.from === e.to) n.append(el('span', 'warn', ' · version not bumped'));
+    return n;
+  }
+  if (['start', 'stop', 'idle'].includes(e.type)) {
+    return el('div', 'ev sys', `${time(e.ts)} · ${e.agent} ${e.type === 'start' ? 'started' : e.type === 'stop' ? 'finished' : 'is idle'}`);
+  }
+  const node = el('div', 'ev k-' + e.type);
+  const hd = el('div', 'hd');
+  hd.append(el('span', 'kind', KIND[e.type] || e.type), el('span', 'who', e.from), el('span', 'arr', '→'), el('span', 'who', e.to));
+  if (e.model) hd.append(el('span', 'model-chip ' + e.model, e.model));
+  hd.append(el('span', '', '· ' + time(e.ts)));
+  const card = el('div', 'card');
+  if (e.title) card.append(el('div', 'ttl', e.title));
+  card.append(document.createTextNode(e.text || ''));
+  if ((e.text || '').length < 260 && (e.text || '').split('\n').length < 6) card.classList.add('short');
+  card.onclick = () => card.classList.toggle('open');
+  node.append(hd, card);
+  return node;
+}
+function matches(e) { return !selected || e.from === selected || e.to === selected || e.agent === selected; }
+function renderTimeline() {
+  const box = $('timeline'); box.textContent = '';
+  const evs = state.events.filter(matches);
+  $('title').textContent = selected ? selected : 'Conversation';
+  if (!evs.length) { box.append(el('div', 'empty', selected ? `No activity for ${selected} yet.` : 'No activity yet.')); return; }
+  for (const e of evs.slice(-400)) box.append(eventNode(e));
+  const s = $('docScroll'); s.scrollTop = s.scrollHeight;
+}
+function appendEvent(e) {
+  state.events.push(e); trackActivity(e);
+  if (matches(e)) {
+    const s = $('docScroll'); const stick = s.scrollHeight - s.scrollTop - s.clientHeight < 80;
+    const box = $('timeline'); if (box.querySelector('.empty')) box.textContent = '';
+    box.append(eventNode(e)); if (stick) s.scrollTop = s.scrollHeight;
+  }
+  renderTeam();
+}
+
+function renderTasks() {
+  const box = $('tasks'); box.textContent = '';
+  const tasks = state.team.tasks || [];
+  const counts = {};
+  for (const t of tasks) { const s = t['Status'] || t['Trạng thái'] || '?'; counts[s] = (counts[s] || 0) + 1; }
+  $('taskCounts').textContent = tasks.length ? `${counts.Done || 0}/${tasks.length} done` : '';
+  if (!tasks.length) { box.append(el('div', 'task', 'No tasks yet.')); return; }
+  for (const t of tasks) {
+    const st = t['Status'] || t['Trạng thái'] || '';
+    const r = el('div', 'task');
+    r.append(el('span', 'id', t['Task ID']), el('span', 'ds', t['Description'] || t['Mô tả công việc'] || ''), el('span', 'tag ' + st, st));
+    r.title = t['Description'] || '';
+    box.append(r);
+  }
+}
+function renderHeader() {
+  const t = state.team;
+  const name = t.name && !/^\(TBD/.test(t.name) ? t.name : state.project;
+  $('project').textContent = name;
+  $('status').textContent = t.status ? t.status : 'Briefs from managers to their team and reports back, as they happen.';
+  const lang = t.language && !/^\(TBD/.test(t.language) ? t.language : '';
+  $('lang').hidden = !lang; $('lang').textContent = lang;
+  document.title = `${name} · Agent Factory`;
+}
+
+// ---- chat with the PM
+const chatBox = $('chat');
+let busy = false;
+function chatAdd(cls, text) { const m = el('div', 'msg ' + cls, text); chatBox.append(m); chatBox.scrollTop = chatBox.scrollHeight; return m; }
+function setBusy(b) { busy = b; $('go').disabled = b || CHAT !== 'on'; $('stop').disabled = !b; $('hint').textContent = b ? 'The PM is working…' : 'Enter to send · Shift+Enter for a new line'; }
+function setSession(id) { const s = $('session'); s.textContent = ''; if (id) { s.append(document.createTextNode('Continue in terminal: ')); s.append(el('code', '', `claude --resume ${id}`)); } }
+function onChat(e) {
+  if (e.kind === 'user') chatAdd('me', e.text);
+  else if (e.kind === 'pm') chatAdd('', e.text);
+  else if (e.kind === 'tool') chatAdd('tool', `${e.name}  ${e.summary || ''}`);
+  else if (e.kind === 'error') chatAdd('err', e.text);
+  else if (e.kind === 'denied') chatAdd('err', 'Permission denied');
+  else if (e.kind === 'busy') setBusy(e.busy);
+  else if (e.kind === 'session') setSession(e.sessionId);
+  else if (e.kind === 'done') {
+    const tok = e.usage ? (e.usage.input_tokens||0)+(e.usage.output_tokens||0)+(e.usage.cache_read_input_tokens||0)+(e.usage.cache_creation_input_tokens||0) : 0;
+    chatAdd('done', `${e.ok ? 'Done' : 'Stopped: ' + e.subtype}${e.cost != null ? ` · $${Number(e.cost).toFixed(4)}` : ''}${tok ? ` · ${fmtTok(tok)} tokens` : ''}`);
+  }
+}
+function onPermission(p) {
+  if (document.getElementById('perm-' + p.id)) return;
+  const card = el('div', 'perm'); card.id = 'perm-' + p.id;
+  card.append(el('div', 'q', `Allow ${p.tool}?`), el('pre', '', JSON.stringify(p.input, null, 2)));
+  const row = el('div', 'row'); const yes = el('button', 'btn primary', 'Allow'); const no = el('button', 'btn', 'Deny');
+  const answer = (allow) => { yes.disabled = no.disabled = true; api('/api/chat/permission', { id: p.id, allow }); };
+  yes.onclick = () => answer(true); no.onclick = () => answer(false);
+  row.append(yes, no); card.append(row); chatBox.append(card); chatBox.scrollTop = chatBox.scrollHeight;
+}
+function onPermissionSettled(p) { const c = document.getElementById('perm-' + p.id); if (c) { c.style.opacity = .65; const r = c.querySelector('.row'); if (r) r.replaceWith(el('div', 'hint', p.allow ? 'Allowed' : 'Denied')); } }
+async function api(path, body) {
+  const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-ui-token': TOKEN }, body: JSON.stringify(body || {}) });
+  if (!r.ok) { let m = await r.text(); try { m = JSON.parse(m).error || m; } catch {} chatAdd('err', m); }
+}
+$('send').onsubmit = (ev) => { ev.preventDefault(); const v = $('msg').value.trim(); if (!v || busy || CHAT !== 'on') return; $('msg').value = ''; api('/api/chat', { message: v }); };
+$('msg').onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); $('send').requestSubmit(); } };
+$('stop').onclick = () => api('/api/chat/stop');
+$('new').onclick = () => { chatBox.textContent = ''; api('/api/chat/new'); };
+$('filter').onchange = (ev) => { selected = ev.target.value; renderTeam(); renderTimeline(); };
+
+if (CHAT !== 'on') {
+  $('msg').disabled = true;
+  $('msg').placeholder = CHAT === 'missing' ? 'Chat unavailable: the "claude" CLI was not found.' : 'Chat is off. Talk to the PM in the terminal: claude';
+}
+
+(async () => {
+  state = await (await fetch('/api/state')).json();
+  for (const e of state.events) trackActivity(e);
+  renderHeader(); renderTeam(); renderTimeline(); renderTasks();
+  if (state.chat) { setBusy(state.chat.busy); setSession(state.chat.sessionId); } else setBusy(false);
+  for (const p of state.permissions || []) onPermission(p);
+  const es = new EventSource('/api/stream');
+  es.onopen = async () => {
+    $('live').classList.add('on'); $('liveText').textContent = 'live';
+    // Re-sync anything that arrived between the first /api/state fetch and this (re)connect.
+    try {
+      const s = await (await fetch('/api/state')).json();
+      for (const e of s.events.slice(state.events.length)) appendEvent(e);
+      for (const p of s.permissions || []) onPermission(p);
+    } catch {}
+  };
+  es.onerror = () => { $('live').classList.remove('on'); $('liveText').textContent = 'reconnecting'; };
+  es.addEventListener('event', (m) => appendEvent(JSON.parse(m.data)));
+  es.addEventListener('team', (m) => { state.team = JSON.parse(m.data); renderHeader(); renderTeam(); renderTasks(); });
+  es.addEventListener('chat', (m) => onChat(JSON.parse(m.data)));
+  es.addEventListener('permission', (m) => onPermission(JSON.parse(m.data)));
+  es.addEventListener('permission-settled', (m) => onPermissionSettled(JSON.parse(m.data)));
+  setInterval(async () => { try { state.usage = await (await fetch('/api/usage')).json(); renderTeam(); } catch {} }, 15000);
+})();
+</script>
+</body>
+</html>

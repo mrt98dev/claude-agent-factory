@@ -15,6 +15,13 @@ const WORKERS = ['be-dev', 'fe-dev', 'qa-tester'];
 const SCRIPT_EXT = /\.(py|sh|bash|zsh|js|mjs|cjs|ts|rb|pl|ps1|bat|cmd|exe)$/i;
 
 // Model theo vai trò cho từng profile. Alias hợp lệ trong Claude Code: fable | opus | sonnet | haiku | inherit | full model ID.
+// Chính sách chọn model theo độ khó: cấp trên chọn model cho TỪNG lần giao việc trong khoảng [floor, ceiling]
+// (skill model-routing). Model trong file agent chỉ là mặc định khi không truyền model.
+const ROUTING = {
+  balanced: { floor: 'haiku', ceiling: 'opus' },
+  quality: { floor: 'sonnet', ceiling: 'opus' },
+  budget: { floor: 'haiku', ceiling: 'sonnet' },
+};
 const PROFILES = {
   balanced: { pm: 'opus', 'tech-lead': 'opus', 'be-lead': 'opus', 'fe-lead': 'opus', 'ba-lead': 'sonnet', 'design-lead': 'sonnet', 'qa-lead': 'sonnet', 'be-dev': 'sonnet', 'fe-dev': 'sonnet', 'qa-tester': 'sonnet', 'code-reviewer': 'opus', 'devops-lead': 'sonnet' },
   quality: { pm: 'opus', 'tech-lead': 'opus', 'be-lead': 'opus', 'fe-lead': 'opus', 'ba-lead': 'opus', 'design-lead': 'opus', 'qa-lead': 'opus', 'be-dev': 'opus', 'fe-dev': 'opus', 'qa-tester': 'sonnet', 'code-reviewer': 'opus', 'devops-lead': 'opus' },
@@ -26,8 +33,12 @@ const CMD = /^(init-agents|claude-agent-factory)$/.test(path.basename(process.ar
   : `npx ${PKG.name}@latest`;
 const ADVISOR_MODELS = ['fable', 'opus', 'sonnet', 'haiku'];
 // Tuỳ chọn được ghi vào manifest để "update" dùng lại.
-const REMEMBERED = ['profile', 'stack', 'worktree', 'advisor', 'devops', 'notify'];
-const DEFAULTS = { profile: 'balanced', stack: null, worktree: false, advisor: null, devops: false, notify: false };
+const REMEMBERED = ['profile', 'stack', 'worktree', 'advisor', 'devops', 'notify', 'gitnexus', 'officialSkills'];
+// GitNexus code graph (optional). Pinned; license is PolyForm Noncommercial.
+const GITNEXUS_VERSION = '1.6.12';
+const GITNEXUS_AGENTS = ['tech-lead', 'code-reviewer', 'be-lead', 'fe-lead'];
+const GITNEXUS_TOOLS = ['list_repos', 'query', 'context', 'impact', 'trace', 'detect_changes'].map((t) => `mcp__gitnexus__${t}`);
+const DEFAULTS = { profile: 'balanced', stack: null, worktree: false, advisor: null, devops: false, notify: false, gitnexus: true, officialSkills: true };
 
 const HELP = `
 ${PKG.name} v${PKG.version}
@@ -45,19 +56,39 @@ Lệnh:
                        Không bao giờ đụng tới .team/.
   doctor               Kiểm tra cấu hình đã cài (frontmatter, settings, hooks, git).
   list                 Liệt kê agents, skills, stack và profile có sẵn.
-  skills               Liệt kê các gói skill chính thống trong registry.
-  skills add <gói...>  Tải gói skill (ghim theo commit) từ GitHub vào .claude/skills/.
+  skills               Liệt kê các gói skill (cài khi cần, sau khi chốt stack).
+  skills add <gói...>  Cài gói skill: gói của team (kèm kit) hoặc gói chính thống (GitHub,
+                       ghim commit). --detect: cài các gói khớp code hiện có.
+  skills add <owner/repo@skill>
+                       Cài skill tìm được trên skills.sh (ghim commit lúc cài). Tự cài khi có
+                       ≥ 1.000 lượt cài và không chứa file thực thi — skill có file thực thi chỉ
+                       tự cài nếu từ nguồn uy tín (anthropics, vercel-labs, microsoft, …).
+                       --min-installs <n> để đổi ngưỡng.
+  skills add-any <owner/repo@skill>
+                       Bỏ qua kiểm tra trên (dùng khi người dùng đã duyệt).
+  ui                   Mở dashboard: sơ đồ team, hội thoại giữa các agent, task, token,
+                       và ô chat với PM (dùng lệnh "claude" trên máy bạn).
+                       --port <n> (mặc định 4317) · --no-open · --no-chat
 
 Tuỳ chọn:
   --dir <path>        Thư mục dự án (mặc định: thư mục hiện tại).
-  --stack <a,b>       Chỉ cài skill stack khớp (vd: nextjs,fastapi,docker). "none" = không cài.
-  --official-skills   Kèm theo --stack: tải luôn các gói skill chính thống khớp stack.
+  --stack <a,b>       Đã biết stack từ trước: cài luôn skill cho stack đó (vd: nextjs,prisma).
+                      Mặc định không cài skill stack nào cho tới khi team chốt stack.
+  --no-official-skills Không tải skill từ GitHub lúc cài (mặc định có tải find-skills để
+                      tìm skill trên skills.sh).
   --only <a,b>        Chỉ cài một số phần: ${PARTS.join(', ')}
-  --profile <p>       Model theo vai trò: ${Object.keys(PROFILES).join(' | ')} (mặc định: balanced)
+  --profile <p>       Chính sách model: ${Object.keys(PROFILES).join(' | ')} (mặc định: balanced).
+                      Cấp trên chọn model theo độ khó từng việc, trong khoảng floor–ceiling:
+                      balanced haiku–opus · quality sonnet–opus · budget haiku–sonnet
   --worktree          be-dev, fe-dev chạy trong git worktree riêng + worktree.baseRef = "head".
   --advisor <model>   Bật Advisor (advisorModel): ${ADVISOR_MODELS.join(' | ')}.
   --with-devops       Thêm devops-lead (CI/CD, môi trường, release; không tự deploy).
+  --no-gitnexus       Không cài code graph GitNexus (mặc định CÓ cài: MCP cho tech-lead,
+                      code-reviewer, be/fe-lead; agent tự dùng khi review diff lớn, đổi code
+                      dùng chung, khảo sát repo lớn). Giấy phép GitNexus: PolyForm Noncommercial
+                      — dùng thương mại cần license riêng.
   --notify            Thông báo desktop khi Claude chờ bạn (Notification hook).
+  --no-statusline     Không cài status line của team trong Claude CLI.
   --force             Ghi đè file template / skill đã tồn tại (trừ .team/; CLAUDE.md chỉ thay khối marker).
   --dry-run           Chỉ in kế hoạch, không ghi file, không tải gì.
   -h, --help | -v, --version
@@ -65,7 +96,7 @@ Tuỳ chọn:
 
 // ---------------------------------------------------------------- args
 function parseArgs(argv) {
-  const o = { cmd: 'init', dir: process.cwd(), only: null, force: false, dryRun: false, officialSkills: false, packs: [], set: {} };
+  const o = { cmd: 'init', dir: process.cwd(), only: null, force: false, dryRun: false, packs: [], set: {}, port: 4317, open: true, chat: true, statusline: true };
   const rest = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -80,9 +111,18 @@ function parseArgs(argv) {
       case '-v': case '--version': o.cmd = 'version'; break;
       case '--force': o.force = true; break;
       case '--dry-run': o.dryRun = true; break;
-      case '--official-skills': o.officialSkills = true; break;
+      case '--official-skills': o.set.officialSkills = true; break;
+      case '--no-official-skills': o.set.officialSkills = false; break;
+      case '--detect': o.detect = true; break;
+      case '--min-installs': o.minInstalls = parseInt(val(), 10) || 1000; break;
       case '--worktree': o.set.worktree = true; break;
       case '--with-devops': o.set.devops = true; break;
+      case '--with-gitnexus': o.set.gitnexus = true; break;
+      case '--no-gitnexus': o.set.gitnexus = false; break;
+      case '--port': o.port = parseInt(val(), 10) || 4317; break;
+      case '--no-open': o.open = false; break;
+      case '--no-chat': o.chat = false; break;
+      case '--no-statusline': o.statusline = false; break;
       case '--notify': o.set.notify = true; break;
       case '--dir': o.dir = path.resolve(val()); break;
       case '--profile': o.set.profile = val(); break;
@@ -94,13 +134,14 @@ function parseArgs(argv) {
         rest.push(a);
     }
   }
-  if (o.cmd === 'init' && ['init', 'update', 'doctor', 'list', 'skills'].includes(rest[0])) o.cmd = rest.shift();
+  if (o.cmd === 'init' && ['init', 'update', 'doctor', 'list', 'skills', 'ui'].includes(rest[0])) o.cmd = rest.shift();
   if (o.cmd === 'skills') {
-    const sub = rest[0] === 'add' || rest[0] === 'list' ? rest.shift() : 'list';
-    if (sub === 'add') {
+    const sub = ['add', 'add-any', 'list'].includes(rest[0]) ? rest.shift() : 'list';
+    if (sub === 'add' || sub === 'add-any') {
       o.cmd = 'skills-add';
+      o.untrusted = sub === 'add-any';
       o.packs = rest.splice(0);
-      if (!o.packs.length) fail(`Thiếu tên gói. Vd: ${CMD} skills add nextjs`);
+      if (!o.packs.length && !o.detect) fail(`Thiếu tên gói. Vd: ${CMD} skills add nextjs`);
     }
   }
   if (rest[0]) o.dir = path.resolve(rest[0]);
@@ -148,20 +189,13 @@ function partOf(file) {
   return 'other';
 }
 
-function stackSkills() {
-  return fs.readdirSync(path.join(TEMPLATE_DIR, '.claude', 'skills')).filter((d) => d.startsWith('stack-'));
-}
 
 function selected(file, o) {
   const part = partOf(file);
   if (o.only && part !== 'other' && !o.only.includes(part)) return false;
   if (file === '.claude/agents/devops-lead.md') return !!o.devops;
-  const m = file.match(/^\.claude\/skills\/(stack-[^/]+)\//);
-  if (m && o.devops && m[1] === 'stack-docker-devops') return true; // devops-lead preload
-  if (m && o.stack) {
-    if (o.stack.includes('none')) return false;
-    return o.stack.some((s) => m[1].includes(s));
-  }
+  if (file.startsWith('.claude/skills/code-graph/')) return !!o.gitnexus;
+  if (file.startsWith('stack-skills/')) return false; // bundled source for `skills add`, not copied at init
   return true;
 }
 
@@ -177,12 +211,16 @@ function setFrontmatter(md, key, value) {
 // Biến đổi nội dung template theo tuỳ chọn trước khi ghi.
 function render(file, buf, o) {
   if (file.endsWith('.md')) {
-    let md = applyConditionals(buf.toString('utf8'), o);
+    let md = applyConditionals(buf.toString('utf8'), o).split('{{GITNEXUS_VERSION}}').join(GITNEXUS_VERSION).split('{{MODEL_FLOOR}}').join(ROUTING[o.profile].floor).split('{{MODEL_CEILING}}').join(ROUTING[o.profile].ceiling);
     const agent = file.match(/^\.claude\/agents\/(.+)\.md$/);
     if (agent) {
       const model = PROFILES[o.profile][agent[1]];
       if (model) md = setFrontmatter(md, 'model', model);
       if (o.worktree && ['be-dev', 'fe-dev'].includes(agent[1])) md = setFrontmatter(md, 'isolation', 'worktree');
+      if (o.gitnexus && GITNEXUS_AGENTS.includes(agent[1])) {
+        const tools = (md.match(/^tools:\s*(.*)$/m) || [])[1];
+        if (tools) md = setFrontmatter(md, 'tools', `${tools}, ${GITNEXUS_TOOLS.join(', ')}`);
+      }
     }
     return Buffer.from(md);
   }
@@ -214,6 +252,19 @@ function applyConditionals(md, o) {
 }
 
 function renderSettings(s, o) {
+  if (o.gitnexus) {
+    s.permissions = s.permissions || {};
+    s.permissions.allow = [...(s.permissions.allow || []), ...GITNEXUS_TOOLS, `Bash(npx -y gitnexus@${GITNEXUS_VERSION} analyze *)`];
+    s.permissions.deny = [...(s.permissions.deny || []), 'mcp__gitnexus__rename'];
+    s.env = { ...(s.env || {}), MCP_TIMEOUT: '90000' }; // first npx start of the MCP server can be slow
+  }
+  // Enforce the profile's model range: Claude Code denies Agent calls that request a model outside it.
+  const tiers = ['haiku', 'sonnet', 'opus', 'fable'];
+  const r = ROUTING[o.profile];
+  const outside = tiers.filter((t, i) => i < tiers.indexOf(r.floor) || i > tiers.indexOf(r.ceiling));
+  s.permissions = s.permissions || {};
+  s.permissions.deny = [...(s.permissions.deny || []), ...outside.map((t) => `Agent(model:${t})`)];
+  if (o.statusline === false) delete s.statusLine;
   if (o.notify) {
     s.hooks = s.hooks || {};
     s.hooks.Notification = [{ hooks: [{ type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/notify.js"' }] }];
@@ -267,6 +318,11 @@ function install(o) {
   const manifest = readManifest(o.dir);
   resolveOptions(o, manifest);
   const isUpdate = o.cmd === 'update';
+  // Không ghi đè status line riêng của người dùng (user settings thấp hơn project settings).
+  if (o.statusline !== false && userStatusLine()) {
+    o.statusline = false;
+    o.notes = (o.notes || []).concat('Bạn đã có statusLine riêng trong ~/.claude/settings.json nên status line của team không được bật. Xem lệnh trong README nếu muốn dùng.');
+  }
   const next = {
     version: PKG.version,
     options: Object.fromEntries(REMEMBERED.map((k) => [k, o[k]])),
@@ -295,6 +351,8 @@ function install(o) {
       } catch {
         fail(`${file} không phải JSON hợp lệ — hãy sửa trước khi chạy lại.`);
       }
+      // The model-range rules belong to the kit: replace them so switching --profile doesn't accumulate.
+      if (user.permissions && Array.isArray(user.permissions.deny)) user.permissions.deny = user.permissions.deny.filter((d) => !/^Agent\(model:/.test(d));
       const merged = JSON.stringify(mergeSettings(user, JSON.parse(content)), null, 2) + '\n';
       out = Buffer.from(merged);
       action = merged === current ? 'skip' : 'merge';
@@ -331,23 +389,73 @@ function install(o) {
 
   const gi = ensureGitignore(o);
   if (gi) plan.push({ file: '.gitignore', action: gi });
+  if (o.gitnexus) {
+    const mcp = ensureMcpJson(o);
+    if (mcp) plan.push({ file: '.mcp.json', action: mcp });
+    o.notes = (o.notes || []).concat(
+      `GitNexus ${GITNEXUS_VERSION} được cài mặc định. Giấy phép PolyForm Noncommercial — dùng cho mục đích thương mại cần mua license riêng từ tác giả, hoặc cài lại với --no-gitnexus.`,
+      'Lần đầu mở claude, Claude Code sẽ hỏi bạn có tin server MCP "gitnexus" trong .mcp.json không — chọn đồng ý để agent dùng được code graph.',
+      `Tạo index lần đầu (ở thư mục gốc dự án): npx -y gitnexus@${GITNEXUS_VERSION} analyze --skip-agents-md --skip-skills`
+    );
+    if (!nodeAtLeast('22.18.0')) o.notes.push(`GitNexus cần Node ^22.18 hoặc ≥24.11 — máy bạn đang dùng Node ${process.versions.node}, server MCP sẽ không khởi động được (agent tự quay về Grep). Nâng Node để dùng code graph.`);
+  }
   if (!o.dryRun) writeManifest(o.dir, next);
   report(plan, o);
 
-  if (o.officialSkills) {
-    if (!o.stack || o.stack.includes('none')) {
-      console.log(`\n⚠ --official-skills cần --stack để biết tải gói nào. Xem: ${CMD} skills`);
-    } else {
-      const packs = matchPacks(o.stack);
-      if (!packs.length) console.log(`\nKhông có gói skill chính thống nào khớp stack: ${o.stack.join(', ')}`);
-      else addSkills({ ...o, packs });
+  // Official skills: always find-skills + packs for the detected (or --stack) tech stack.
+  // AGENT_FACTORY_NO_FETCH=1 turns the automatic download off (tests, offline) unless asked explicitly.
+  const autoFetch = o.officialSkills && (o.set.officialSkills === true || process.env.AGENT_FACTORY_NO_FETCH !== '1');
+  if (!o.only || o.only.includes('skills')) {
+    const reg = loadRegistry();
+    const packs = initialPacks(o).filter((id) => autoFetch || isBundled(reg, id));
+    if (packs.length) addSkills({ ...o, packs, auto: true });
+  }
+}
+
+function userStatusLine() {
+  const home = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
+  try {
+    return !!JSON.parse(fs.readFileSync(path.join(home, 'settings.json'), 'utf8')).statusLine;
+  } catch {
+    return false;
+  }
+}
+
+function ensureMcpJson(o) {
+  const p = path.join(o.dir, '.mcp.json');
+  let cfg = {};
+  let existed = false;
+  if (fs.existsSync(p)) {
+    existed = true;
+    try {
+      cfg = JSON.parse(fs.readFileSync(p, 'utf8'));
+    } catch {
+      o.notes = (o.notes || []).concat('.mcp.json không phải JSON hợp lệ — bỏ qua, hãy tự thêm server gitnexus.');
+      return null;
     }
   }
+  const want = { command: 'npx', args: ['-y', `gitnexus@${GITNEXUS_VERSION}`, 'mcp'] };
+  cfg.mcpServers = cfg.mcpServers || {};
+  if (JSON.stringify(cfg.mcpServers.gitnexus) === JSON.stringify(want)) return null;
+  if (cfg.mcpServers.gitnexus && !o.force) {
+    o.notes = (o.notes || []).concat('.mcp.json đã có server "gitnexus" khác cấu hình của kit — giữ nguyên (dùng --force để thay).');
+    return null;
+  }
+  cfg.mcpServers.gitnexus = want;
+  if (!o.dryRun) fs.writeFileSync(p, JSON.stringify(cfg, null, 2) + '\n');
+  return existed ? 'merge' : 'create';
+}
+
+function nodeAtLeast(v) {
+  const a = process.versions.node.split('.').map(Number);
+  const b = v.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i];
+  return true;
 }
 
 function ensureGitignore(o) {
   const p = path.join(o.dir, '.gitignore');
-  const want = ['.claude/worktrees/', '.claude/settings.local.json', '.team/activity.log'];
+  const want = ['.claude/worktrees/', '.claude/settings.local.json', '.team/activity.log', '.team/activity.jsonl', '.team/history/'].concat(o.gitnexus ? ['.gitnexus/'] : []);
   const current = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '';
   const missing = want.filter((w) => !current.split(/\r?\n/).includes(w));
   if (!missing.length) return null;
@@ -362,13 +470,14 @@ function report(plan, o) {
   const icon = { create: '+', overwrite: '!', update: '↑', merge: '~', conflict: '≠', skip: '-' };
   const label = { create: 'tạo mới', overwrite: 'ghi đè', update: 'cập nhật', merge: 'gộp', conflict: 'đã sửa → ghi .new', skip: 'bỏ qua' };
   console.log(`🚀 ${o.dryRun ? '[dry-run] ' : ''}${o.cmd === 'update' ? 'Cập nhật' : 'Khởi tạo'} Agent Factory v${PKG.version} → ${o.dir}`);
-  console.log(`   profile=${o.profile}${o.stack ? ` stack=${o.stack.join(',')}` : ''}${o.worktree ? ' worktree=on' : ''}${o.devops ? ' devops=on' : ''}${o.notify ? ' notify=on' : ''}${o.advisor ? ` advisor=${o.advisor}` : ''}\n`);
+  console.log(`   profile=${o.profile}${o.stack ? ` stack=${o.stack.join(',')}` : ''}${o.worktree ? ' worktree=on' : ''}${o.devops ? ' devops=on' : ''}${o.notify ? ' notify=on' : ''}${o.gitnexus ? ' gitnexus=on' : ''}${o.advisor ? ` advisor=${o.advisor}` : ''}\n`);
   for (const { file, action } of plan) if (action !== 'skip') console.log(`  ${icon[action]} ${label[action].padEnd(18)} ${file}`);
   const counts = plan.reduce((m, p) => ((m[p.action] = (m[p.action] || 0) + 1), m), {});
   console.log('\n  ' + Object.entries(counts).map(([k, v]) => `${label[k]}: ${v}`).join(' · '));
   if (counts.conflict) console.log('  ⚠ Có file bạn đã chỉnh sửa — bản mới được ghi thành *.new, hãy so sánh và gộp thủ công.');
+  for (const n of o.notes || []) console.log(`  ℹ ${n}`);
   if (o.dryRun) return console.log('\n  (dry-run: chưa ghi file nào)');
-  console.log('\n✅ Xong! Mở phiên làm việc với PM:\n   claude\n   Sau đó gõ /team-kickoff <ý tưởng> hoặc /team-status');
+  console.log(`\n✅ Xong! Mở phiên làm việc với PM:\n   claude\n   Sau đó gõ /team-kickoff <ý tưởng> hoặc /team-status\n   Dashboard (xem các agent trao đổi + chat với PM): ${CMD} ui`);
 }
 
 // ---------------------------------------------------------------- official skills
@@ -376,30 +485,77 @@ function loadRegistry() {
   return JSON.parse(fs.readFileSync(REGISTRY_FILE, 'utf8'));
 }
 
+// Packs installed by `init`: only find-skills (always), plus packs for a stack the User already named
+// with --stack, plus `docker` when devops-lead is enabled (its preloaded skill). Everything else is
+// installed after the stack is decided (skill-bootstrapper → `skills add`).
+function initialPacks(o) {
+  const reg = loadRegistry();
+  const always = Object.keys(reg.packs).filter((id) => reg.packs[id].always);
+  const fromStack = o.stack && !o.stack.includes('none') ? matchPacks(o.stack) : [];
+  return [...new Set([...always, ...fromStack, ...(o.devops ? ['docker'] : [])])];
+}
+
+const isBundled = (reg, id) => reg.packs[id].skills.every((s) => reg.sources[s.source].ref === 'bundled');
+
+// Packs whose `detect` hints match an existing codebase (package.json deps, marker files, text in files).
+function detectPacks(dir) {
+  const reg = loadRegistry();
+  const read = (f) => {
+    try {
+      return fs.readFileSync(path.join(dir, f), 'utf8');
+    } catch {
+      return '';
+    }
+  };
+  let deps = {};
+  try {
+    const pkg = JSON.parse(read('package.json'));
+    deps = { ...pkg.dependencies, ...pkg.devDependencies };
+  } catch {}
+  return Object.entries(reg.packs)
+    .filter(([, p]) => p.detect)
+    .filter(([, p]) => {
+      const d = p.detect;
+      return (
+        (d.deps || []).some((x) => x in deps) ||
+        (d.files || []).some((f) => fs.existsSync(path.join(dir, f))) ||
+        Object.entries(d.text || {}).some(([f, needle]) => read(f).toLowerCase().includes(needle))
+      );
+    })
+    .map(([id]) => id);
+}
+
+// Packs matching stack keywords (official + team; community packs only when named exactly).
 function matchPacks(stack) {
   const reg = loadRegistry();
   return Object.entries(reg.packs)
-    .filter(([id, p]) => reg.sources[p.skills[0].source].tier === 'official')
-    .filter(([id, p]) => stack.some((s) => id === s || p.match.includes(s)))
+    .filter(([id, p]) => !p.always)
+    .filter(([id, p]) => stack.includes(id) || (reg.sources[p.skills[0].source].tier !== 'community' && stack.some((s) => p.match.includes(s))))
     .map(([id]) => id);
 }
 
 function listPacks() {
   const reg = loadRegistry();
-  console.log('Gói skill trong registry (ghim theo commit):\n');
+  console.log('Gói skill (cài khi cần, sau khi chốt stack):\n');
   for (const [id, p] of Object.entries(reg.packs)) {
     const srcs = [...new Set(p.skills.map((s) => s.source))].map((k) => reg.sources[k]);
-    const tier = srcs.every((s) => s.tier === 'official') ? 'official' : 'community';
+    const tier = srcs.some((s) => s.tier === 'community') ? 'community' : srcs.every((s) => s.tier === 'team') ? 'team' : 'official';
     console.log(`  ${id.padEnd(14)} [${tier}] ${p.description}`);
-    console.log(`  ${''.padEnd(14)} nguồn: ${srcs.map((s) => `${s.repo}@${s.ref.slice(0, 7)} (${s.license})`).join(', ')}`);
+    console.log(`  ${''.padEnd(14)} nguồn: ${srcs.map((s) => (s.ref === 'bundled' ? 'kèm theo kit' : `${s.repo}@${s.ref.slice(0, 7)} (${s.license})`)).join(', ')}`);
     console.log(`  ${''.padEnd(14)} skills: ${p.skills.map((s) => path.basename(s.path)).join(', ')}\n`);
   }
-  console.log(`Cài: ${CMD} skills add <gói...>   (vd: ${CMD} skills add nextjs e2e)`);
-  console.log('Hãy đọc nội dung skill trước khi dùng — skill bên thứ ba chạy với quyền của bạn.');
+  console.log(`Cài gói:            ${CMD} skills add <gói...>          (vd: ${CMD} skills add nextjs e2e)`);
+  console.log(`Theo code hiện có:  ${CMD} skills add --detect`);
+  const min = (reg.autoInstall && reg.autoInstall.minInstalls) || 1000;
+  console.log(`Skill trên skills.sh: ${CMD} skills add <owner/repo@skill>`);
+  console.log(`  Tự cài nếu có ≥ ${min.toLocaleString('en-US')} lượt cài trên skills.sh và (không chứa file thực thi, hoặc thuộc nguồn uy tín).`);
+  console.log(`  Nguồn uy tín: ${((reg.autoInstall && reg.autoInstall.trustedOwners) || []).join(', ')}`);
+  console.log(`  Trường hợp khác (cần bạn duyệt): ${CMD} skills add-any <owner/repo@skill>`);
 }
 
-// Tải repo nguồn ở đúng commit đã ghim (cache trong thư mục tạm của hệ thống).
+// Tải repo nguồn ở đúng commit (cache trong thư mục tạm). Nguồn "bundled" là skill đóng gói sẵn trong kit.
 function fetchSource(src) {
+  if (src.ref === 'bundled') return path.join(TEMPLATE_DIR, 'stack-skills');
   const base = process.env.AGENT_FACTORY_GIT_BASE || 'https://github.com/';
   const dir = path.join(os.tmpdir(), 'agent-factory-skills', `${src.repo.replace(/\//g, '_')}@${src.ref}`);
   if (fs.existsSync(path.join(dir, '.done'))) return dir;
@@ -418,9 +574,75 @@ function fetchSource(src) {
   return dir;
 }
 
+// Commit hiện tại của nhánh mặc định — dùng để ghim skill tìm thấy trên skills.sh lúc cài.
+function resolveHead(repo) {
+  const base = process.env.AGENT_FACTORY_GIT_BASE || 'https://github.com/';
+  try {
+    const out = execFileSync('git', ['ls-remote', `${base}${repo}.git`, 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30000 });
+    const sha = out.split(/\s/)[0];
+    if (/^[0-9a-f]{40}$/.test(sha)) return sha;
+  } catch {}
+  throw new Error(`không đọc được commit của ${repo}`);
+}
+
+// Install count of a skill on skills.sh (public search API, same one `npx skills find` uses).
+// Sync wrapper around fetch so the installer stays sequential. Returns null when not found/unreachable.
+function lookupInstalls(ext) {
+  const base = process.env.AGENT_FACTORY_SKILLS_API || 'https://skills.sh';
+  let data;
+  try {
+    if (base.startsWith('file://')) data = JSON.parse(fs.readFileSync(new URL(base), 'utf8'));
+    else {
+      const url = `${base}/api/search?${new URLSearchParams({ q: ext.slug, owner: ext.owner.toLowerCase() })}`;
+      const js = `fetch(${JSON.stringify(url)},{signal:AbortSignal.timeout(15000)}).then(r=>r.ok?r.text():Promise.reject(r.status)).then(t=>process.stdout.write(t)).catch(()=>process.exit(1))`;
+      data = JSON.parse(execFileSync(process.execPath, ['-e', js], { encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'ignore'] }));
+    }
+  } catch {
+    return null;
+  }
+  const want = `${ext.repo}/${ext.slug}`.toLowerCase();
+  const hit = (data.skills || []).find(
+    (s) => String(s.id).toLowerCase() === want || (String(s.source).toLowerCase() === ext.repo.toLowerCase() && [s.skillId, s.name].map((x) => String(x).toLowerCase()).includes(ext.slug.toLowerCase()))
+  );
+  return hit && typeof hit.installs === 'number' ? hit.installs : null;
+}
+
+// "owner/repo@skill" | "owner/repo/path/to/skill" | "https://github.com/owner/repo/tree/<ref>/path"
+function parseExternalRef(ref) {
+  const out = parseRef(ref);
+  if (out) {
+    out.raw = ref;
+    out.slug = out.skill || (out.path ? path.posix.basename(out.path) : out.repo.split('/')[1]);
+  }
+  return out;
+}
+function parseRef(ref) {
+  let m = ref.match(/^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)(?:\/tree\/[^/]+\/(.+))?\/?$/);
+  if (m) return { owner: m[1], repo: `${m[1]}/${m[2]}`, path: m[3] || null, skill: null };
+  m = ref.match(/^([\w.-]+)\/([\w.-]+)@([\w.-]+)$/);
+  if (m) return { owner: m[1], repo: `${m[1]}/${m[2]}`, path: null, skill: m[3] };
+  m = ref.match(/^([\w.-]+)\/([\w.-]+)(?:\/(.+))?$/);
+  if (m) return { owner: m[1], repo: `${m[1]}/${m[2]}`, path: m[3] || null, skill: null };
+  return null;
+}
+
+// Find the skill folder inside a checked-out repo.
+function locateSkill(root, ext) {
+  if (ext.path) return fs.existsSync(path.join(root, ext.path, 'SKILL.md')) ? ext.path : null;
+  const all = walk(root).filter((f) => f.endsWith('/SKILL.md') || f === 'SKILL.md').map((f) => path.posix.dirname(f));
+  if (!ext.skill) return all.length === 1 ? all[0] : null;
+  for (const c of [`skills/${ext.skill}`, ext.skill, `.claude/skills/${ext.skill}`]) if (all.includes(c)) return c;
+  return (
+    all.find((d) => path.posix.basename(d) === ext.skill) ||
+    all.find((d) => (parseFrontmatter(fs.readFileSync(path.join(root, d, 'SKILL.md'), 'utf8')) || {}).name === ext.skill) ||
+    null
+  );
+}
+
 function copyDir(src, dest) {
   fs.mkdirSync(dest, { recursive: true });
   for (const name of fs.readdirSync(src)) {
+    if (name === '.git') continue;
     const s = path.join(src, name);
     const d = path.join(dest, name);
     if (fs.lstatSync(s).isSymbolicLink()) continue; // không theo symlink từ nguồn bên ngoài
@@ -432,64 +654,112 @@ function copyDir(src, dest) {
 function addSkills(o) {
   if (!fs.existsSync(o.dir)) fail(`Thư mục không tồn tại: ${o.dir}`);
   const reg = loadRegistry();
-  for (const id of o.packs) if (!reg.packs[id]) fail(`Không có gói "${id}". Xem: ${CMD} skills`);
+  const packs = [...new Set([...o.packs, ...(o.detect ? detectPacks(o.dir) : [])])];
+  if (o.detect && !packs.length) return console.log('Không phát hiện được stack nào khớp với registry trong dự án này.');
+  // Build the list of skills to install: registry packs + external skills.sh refs.
+  const items = [];
+  for (const id of packs) {
+    if (reg.packs[id]) {
+      for (const sk of reg.packs[id].skills) items.push({ pack: id, src: reg.sources[sk.source], path: sk.path });
+      continue;
+    }
+    const ext = parseExternalRef(id);
+    if (!ext) fail(`Không có gói "${id}" và không phải dạng owner/repo@skill. Xem: ${CMD} skills`);
+    // Auto-install rule: popular enough on skills.sh (installs ≥ minInstalls). add-any skips it (User-approved).
+    let installs = null;
+    if (!o.untrusted) {
+      const min = o.minInstalls || (reg.autoInstall && reg.autoInstall.minInstalls) || 1000;
+      installs = lookupInstalls(ext);
+      const why =
+        installs === null
+          ? `không tìm thấy "${id}" trên skills.sh (hoặc không kết nối được)`
+          : installs < min
+            ? `chỉ có ${installs.toLocaleString('en-US')} lượt cài trên skills.sh (< ${min.toLocaleString('en-US')})`
+            : null;
+      if (why) {
+        console.error(`✖ Không tự cài: ${why}.\n  Cần người dùng duyệt: ${CMD} skills add-any ${id}`);
+        process.exitCode = 2;
+        return;
+      }
+    }
+    items.push({ pack: 'skills.sh', ext, installs, src: { repo: ext.repo, ref: null, license: '(see repo)', tier: 'skills.sh' }, path: ext.path });
+  }
+
   const manifest = readManifest(o.dir);
   manifest.skills = manifest.skills || {};
   const skillsDir = path.join(o.dir, '.claude', 'skills');
   let installed = 0;
   let failed = 0;
+  const installedNames = [];
 
-  console.log(`\n📦 ${o.dryRun ? '[dry-run] ' : ''}Cài gói skill: ${o.packs.join(', ')}`);
-  for (const id of o.packs) {
-    const pack = reg.packs[id];
-    for (const s of pack.skills) {
-      const src = reg.sources[s.source];
-      const label = `${src.repo}/${s.path}@${src.ref.slice(0, 7)}`;
-      if (o.dryRun) {
-        console.log(`  + ${label}`);
-        continue;
-      }
-      let root;
-      try {
-        root = fetchSource(src);
-      } catch (e) {
-        console.log(`  ✖ ${label}: ${e.message}`);
-        failed++;
-        continue;
-      }
-      const from = path.join(root, s.path);
-      const skillMd = path.join(from, 'SKILL.md');
-      if (!fs.existsSync(skillMd)) {
-        console.log(`  ✖ ${label}: không có SKILL.md`);
-        failed++;
-        continue;
-      }
-      const fm = parseFrontmatter(fs.readFileSync(skillMd, 'utf8')) || {};
-      const name = typeof fm.name === 'string' && /^[\w.-]+$/.test(fm.name) ? fm.name : path.basename(s.path);
-      const dest = path.join(skillsDir, name);
-      if (fs.existsSync(dest) && !o.force) {
-        console.log(`  - bỏ qua ${name} (đã tồn tại, dùng --force để thay)`);
-        continue;
-      }
-      fs.rmSync(dest, { recursive: true, force: true });
-      copyDir(from, dest);
-      // Giữ thông tin bản quyền: chép LICENSE của repo nếu skill không có sẵn.
-      if (!fs.readdirSync(dest).some((f) => /^licen[cs]e/i.test(f))) {
-        const lic = fs.readdirSync(root).find((f) => /^licen[cs]e/i.test(f));
-        if (lic) fs.copyFileSync(path.join(root, lic), path.join(dest, 'LICENSE'));
-      }
-      const scripts = walk(dest).filter((f) => SCRIPT_EXT.test(f));
-      manifest.skills[name] = { pack: id, repo: src.repo, ref: src.ref, path: s.path, license: src.license };
-      installed++;
-      console.log(`  + ${name.padEnd(42)} ← ${label}`);
-      if (scripts.length) console.log(`    ⚠ có file thực thi, hãy đọc trước khi dùng: ${scripts.join(', ')}`);
+  console.log(`\n📦 ${o.dryRun ? '[dry-run] ' : ''}Cài skill: ${packs.join(', ')}`);
+  for (const it of items) {
+    const label = it.src.ref === 'bundled' ? `kèm theo kit/${it.path}` : `${it.src.repo}/${it.path || (it.ext && it.ext.skill) || ''}`;
+    if (o.dryRun) {
+      console.log(`  + ${label}`);
+      continue;
     }
-    if (pack.replaces && !o.dryRun && fs.existsSync(path.join(skillsDir, pack.replaces)))
-      console.log(`  ℹ Gói "${id}" thay thế skill dự phòng ${pack.replaces} — có thể xoá .claude/skills/${pack.replaces} nếu muốn.`);
+    if (it.src.ref) {
+      const known = Object.entries(manifest.skills).find(([n, m]) => m.repo === it.src.repo && m.path === it.path && m.ref === it.src.ref && fs.existsSync(path.join(skillsDir, n, 'SKILL.md')));
+      if (known && !o.force) {
+        if (!o.auto) console.log(`  - bỏ qua ${known[0]} (đã cài đúng phiên bản)`);
+        continue;
+      }
+    }
+    let root;
+    let rel = it.path;
+    try {
+      if (!it.src.ref) it.src = { ...it.src, ref: resolveHead(it.src.repo) };
+      root = fetchSource(it.src);
+      if (it.ext) rel = locateSkill(root, it.ext);
+      if (!rel) throw new Error('không tìm thấy thư mục skill (SKILL.md) trong repo');
+    } catch (e) {
+      console.log(`  ✖ ${label}: ${e.message}`);
+      failed++;
+      continue;
+    }
+    const from = path.join(root, rel);
+    const skillMd = path.join(from, 'SKILL.md');
+    if (!fs.existsSync(skillMd)) {
+      console.log(`  ✖ ${label}: không có SKILL.md`);
+      failed++;
+      continue;
+    }
+    // Popular is not the same as safe: skills.sh skills that ship executable files install automatically
+    // only from a reputable owner (autoInstall.trustedOwners); otherwise they need the User's OK.
+    const srcScripts = walk(from).filter((f) => SCRIPT_EXT.test(f));
+    const trustedOwners = ((reg.autoInstall && reg.autoInstall.trustedOwners) || []).map((x) => x.toLowerCase());
+    if (it.ext && srcScripts.length && !o.untrusted && !trustedOwners.includes(it.ext.owner.toLowerCase())) {
+      console.log(`  ✖ ${label}: có file thực thi (${srcScripts.slice(0, 4).join(', ')}${srcScripts.length > 4 ? ', …' : ''}) và "${it.ext.owner}" không thuộc nguồn uy tín — không tự cài.\n    Cần người dùng duyệt: ${CMD} skills add-any ${it.ext.raw}`);
+      process.exitCode = 2;
+      continue;
+    }
+    const fm = parseFrontmatter(fs.readFileSync(skillMd, 'utf8')) || {};
+    const name = typeof fm.name === 'string' && /^[\w.-]+$/.test(fm.name) ? fm.name : path.basename(rel);
+    const dest = path.join(skillsDir, name);
+    if (fs.existsSync(dest) && !o.force && !manifest.skills[name]) {
+      console.log(`  - bỏ qua ${name} (đã tồn tại, dùng --force để thay)`);
+      continue;
+    }
+    fs.rmSync(dest, { recursive: true, force: true });
+    copyDir(from, dest);
+    // Giữ thông tin bản quyền: chép LICENSE của repo nếu skill không có sẵn.
+    if (it.src.ref !== 'bundled' && !fs.readdirSync(dest).some((f) => /^licen[cs]e/i.test(f))) {
+      const lic = fs.readdirSync(root).find((f) => /^licen[cs]e/i.test(f));
+      if (lic) fs.copyFileSync(path.join(root, lic), path.join(dest, 'LICENSE'));
+    }
+    const scripts = walk(dest).filter((f) => SCRIPT_EXT.test(f));
+    manifest.skills[name] = { pack: it.pack, repo: it.src.repo, ref: it.src.ref, path: rel, license: it.src.license, ...(it.installs != null ? { installs: it.installs } : {}) };
+    installed++;
+    installedNames.push(name);
+    console.log(`  + ${name.padEnd(42)} ← ${label}${it.src.ref === 'bundled' ? '' : '@' + it.src.ref.slice(0, 7)}`);
+    if (scripts.length) console.log(`    ⚠ có file thực thi, hãy đọc trước khi dùng: ${scripts.join(', ')}`);
   }
   if (!o.dryRun) writeManifest(o.dir, manifest);
   console.log(`\n  đã cài: ${installed}${failed ? ` · lỗi: ${failed}` : ''}${o.dryRun ? ' (dry-run: chưa tải gì)' : ''}`);
-  if (failed) process.exitCode = 1;
+  if (installedNames.length) console.log(`  Skill mới: ${installedNames.join(', ')} — nhớ ghi vào mục "Skills in use" của .team/04-ARCHITECTURE.md.`);
+  if (failed && o.auto) console.log(`  ⚠ Một số skill chưa tải được (mạng/GitHub). Thử lại sau: ${CMD} skills add ${packs.join(' ')}`);
+  else if (failed) process.exitCode = 1;
 }
 
 // ---------------------------------------------------------------- doctor
@@ -576,6 +846,23 @@ function doctor(o) {
   }
   if (manifest.options) ok.push(`profile=${manifest.options.profile}`);
 
+  if (manifest.options && manifest.options.gitnexus) {
+    let mcp = null;
+    try {
+      mcp = JSON.parse(fs.readFileSync(path.join(dir, '.mcp.json'), 'utf8'));
+    } catch {}
+    if (!mcp || !mcp.mcpServers || !mcp.mcpServers.gitnexus) problems.push('Đã bật GitNexus nhưng .mcp.json không có server "gitnexus".');
+    else ok.push(`gitnexus MCP: ${mcp.mcpServers.gitnexus.args.join(' ')}`);
+    if (!exists('.gitnexus')) ok.push(`code graph chưa được index — chạy: npx -y gitnexus@${GITNEXUS_VERSION} analyze --skip-agents-md --skip-skills`);
+  }
+  for (const f of ['.claude/settings.json', '.claude/settings.local.json']) {
+    let txt = '';
+    try {
+      txt = JSON.stringify(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).hooks || {});
+    } catch {}
+    if (/gitnexus/i.test(txt)) problems.push(`${f} có hook của GitNexus (tự chèn ngữ cảnh vào mọi grep/bash, tốn token cho cả Worker). Kit không cần các hook này — nên xoá.`);
+  }
+  if (exists('AGENTS.md') && /gitnexus/i.test(fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8'))) problems.push('AGENTS.md do GitNexus tạo — lần sau chạy analyze kèm --skip-agents-md --skip-skills.');
   for (const t of ['00-PROJECT-CHARTER.md', '01-CLARIFICATIONS.md', '04-ARCHITECTURE.md', '05-TASK-BOARD.md']) if (!exists(`.team/${t}`)) problems.push(`Thiếu .team/${t}`);
   if (!exists('.git')) problems.push('Không phải git repo — isolation: worktree và agent view (claude agents) sẽ không tách worktree được.');
 
@@ -590,9 +877,8 @@ function list() {
   const ag = fs.readdirSync(path.join(TEMPLATE_DIR, '.claude', 'agents')).map((f) => f.replace('.md', ''));
   const sk = fs.readdirSync(path.join(TEMPLATE_DIR, '.claude', 'skills'));
   console.log(`Agents (${ag.length}): ${ag.join(', ')}`);
-  console.log(`Skills (${sk.length - stackSkills().length}): ${sk.filter((s) => !s.startsWith('stack-')).join(', ')}`);
-  console.log(`Stack skills: ${stackSkills().join(', ')}`);
-  console.log(`Gói chính thống: ${Object.keys(loadRegistry().packs).join(', ')}  (${CMD} skills)`);
+  console.log(`Skills (${sk.length}): ${sk.join(', ')}`);
+  console.log(`Gói skill: ${Object.keys(loadRegistry().packs).join(', ')}  (${CMD} skills)`);
   console.log(`Profiles: ${Object.keys(PROFILES).join(', ')}`);
 }
 
@@ -605,7 +891,11 @@ if (require.main === module) {
   else if (o.cmd === 'list') list();
   else if (o.cmd === 'skills') listPacks();
   else if (o.cmd === 'skills-add') addSkills(o);
+  else if (o.cmd === 'ui') {
+    if (!fs.existsSync(path.join(o.dir, '.team'))) fail(`Chưa cài Agent Factory ở ${o.dir} — chạy ${CMD} trước.`);
+    require('./ui').startUi({ dir: o.dir, port: o.port, open: o.open, chat: o.chat, handleSignals: true });
+  }
   else install(o);
 }
 
-module.exports = { parseArgs, resolveOptions, mergeSettings, mergeClaudeMd, setFrontmatter, parseFrontmatter, selected, matchPacks, PROFILES };
+module.exports = { parseExternalRef, matchPacks, detectPacks, initialPacks, ROUTING, parseArgs, resolveOptions, mergeSettings, mergeClaudeMd, setFrontmatter, parseFrontmatter, selected, matchPacks, PROFILES };

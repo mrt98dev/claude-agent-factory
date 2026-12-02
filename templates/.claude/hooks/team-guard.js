@@ -45,6 +45,7 @@ process.stdin.on('end', () => {
 
   const parts = file.split(/[\\/]/);
   const i = parts.lastIndexOf('.team');
+  if (i !== -1 && parts[i + 1] === 'history') deny('.team/history/ is written only by the doc-history hook. Edit the current document instead; its previous version is saved automatically.');
   if (i === -1 || i !== parts.length - 2) process.exit(0); // not a top-level .team/ document
   const name = path.basename(file);
   const prefix = Object.keys(OWNERS).find((p) => name.startsWith(p));

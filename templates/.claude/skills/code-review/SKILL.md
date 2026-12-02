@@ -9,6 +9,11 @@ allowed-tools: Read, Glob, Grep, Bash
 ## Scope
 Review only the diff under review plus the code it directly touches. Get it with `git diff <base>...<head>` or `git show <commit>`.
 
+{{#gitnexus}}
+## Impact first (code graph)
+If the diff touches more than ~3 files, more than one module, a shared utility, an exported API or a schema, apply `code-graph` before the checklist: `detect_changes` for the diff, `impact` for changed public symbols. Every affected caller outside the diff that is not updated or covered by tests is at least **Major**.
+
+{{/gitnexus}}
 ## Checklist
 1. **Correctness:** every acceptance criterion of the task is met; edge cases (empty, null, max length, duplicates, concurrency, time zones) handled; no dead or debug code left.
 2. **Contract:** endpoints, payloads, status codes and error shapes match `.team/04-ARCHITECTURE.md`. Undocumented contract change = Blocker.

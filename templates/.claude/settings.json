@@ -15,7 +15,11 @@
       "Bash(git diff *)",
       "Bash(git log *)",
       "Bash(git show *)",
-      "Bash(ls *)"
+      "Bash(ls *)",
+      "Bash(npx skills find *)",
+      "Bash(npx -y @mrt98dev/claude-agent-factory@latest skills add *)",
+      "Bash(npx -y @mrt98dev/claude-agent-factory@latest skills)",
+      "Bash(init-agents skills add *)"
     ],
     "ask": [
       "Bash(git push *)",
@@ -58,7 +62,13 @@
       "Bash(aws cloudformation deploy *)",
       "Bash(firebase deploy *)",
       "Bash(npm publish *)",
-      "Bash(gh release create *)"
+      "Bash(gh release create *)",
+      "Bash(npx skills add *)",
+      "Bash(npx skills update *)",
+      "Bash(npx skills remove *)",
+      "Bash(npx skills init *)",
+      "Bash(npx -y @mrt98dev/claude-agent-factory@latest skills add-any *)",
+      "Bash(init-agents skills add-any *)"
     ],
     "deny": [
       "Read(./.env)",
@@ -86,6 +96,24 @@
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/team-guard.js\""
           }
         ]
+      },
+      {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/activity-log.js\""
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/doc-history.js\""
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -99,6 +127,24 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-on-edit.js\""
+          }
+        ]
+      },
+      {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/activity-log.js\""
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/doc-history.js\""
           }
         ]
       }
@@ -122,6 +168,31 @@
           }
         ]
       }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/activity-log.js\""
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/activity-log.js\""
+          }
+        ]
+      }
     ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/statusline.js\"",
+    "refreshInterval": 5
   }
 }
