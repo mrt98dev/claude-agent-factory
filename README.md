@@ -1,30 +1,96 @@
-# Claude Agent Factory (v1.0.0)
+# Claude Agent Factory
+
+[![npm](https://img.shields.io/npm/v/@mrt98dev/claude-agent-factory)](https://www.npmjs.com/package/@mrt98dev/claude-agent-factory)
 
 Bộ công cụ khởi tạo **Nhà máy Agent phân cấp (PM → Lead → Worker)** cho **Claude Code**. Khi chạy `claude` tại dự án, phiên làm việc mặc định là **Agent PM**. PM không tự đọc code hay chọn công nghệ: PM điều phối các Lead khảo sát codebase hoặc đề xuất Tech Stack theo từng mảng của mình, `tech-lead` tổng hợp, và bạn là người quyết định. Sau đó các Lead tự nhân bản Worker chạy song song. Toàn team dùng chung bộ **Core Skills** và thư mục **`.team/`** làm nguồn sự thật duy nhất.
 
-## Cài đặt nhanh
+## Yêu cầu
+
+- Node.js ≥ 18 và [Claude Code](https://code.claude.com/docs/en/overview).
+- Nên dùng trong một git repo, vì chế độ worktree, agent view và skill `git-workflow` cần git.
+
+## Cài đặt & sử dụng
+
+### 1. Cài vào dự án
+
+Mở terminal ở thư mục gốc dự án (mới hoặc đã có code) và chạy:
 
 ```bash
-npx github:<username>/claude-agent-factory
+npx @mrt98dev/claude-agent-factory@latest
 ```
 
-Hoặc cài lệnh toàn cục từ thư mục package:
+Nếu dự án đã có `CLAUDE.md` hoặc `.claude/settings.json`, CLI **gộp** thay vì ghi đè. File đã tồn tại được bỏ qua.
+
+Muốn xem trước những file sẽ được tạo:
 
 ```bash
-npm link
+npx @mrt98dev/claude-agent-factory@latest --dry-run
 ```
+
+Các tuỳ chọn hay dùng (xem đủ ở mục *Lệnh & tuỳ chọn CLI*), ví dụ dự án Next.js, kèm DevOps và tải luôn skill chính thống:
 
 ```bash
-init-agents
+npx @mrt98dev/claude-agent-factory@latest --stack nextjs,docker --with-devops --official-skills
 ```
 
-Sau đó mở phiên với PM:
+### 2. (Tuỳ chọn) Cài lệnh toàn cục
+
+```bash
+npm install -g @mrt98dev/claude-agent-factory
+```
+
+Sau đó dùng `init-agents` (hoặc `claude-agent-factory`) thay cho `npx …` trong mọi lệnh bên dưới:
+
+```bash
+init-agents --help
+```
+
+### 3. Làm việc với PM
 
 ```bash
 claude
 ```
 
-Trong phiên, gõ `/team-kickoff <ý tưởng>` để bắt đầu hoặc `/team-status` để xem tình trạng.
+- Phiên tự vào vai **PM**. Gõ `/team-kickoff <ý tưởng>` để bắt đầu dự án hoặc tính năng, `/team-status` để xem tình trạng.
+- Theo dõi team đang làm gì:
+
+```bash
+tail -f .team/activity.log
+```
+
+### 4. Kiểm tra, thêm skill, cập nhật
+
+Kiểm tra cấu hình đã cài:
+
+```bash
+npx @mrt98dev/claude-agent-factory@latest doctor
+```
+
+Xem và cài gói skill chính thống (ghim commit), ví dụ:
+
+```bash
+npx @mrt98dev/claude-agent-factory@latest skills
+```
+
+```bash
+npx @mrt98dev/claude-agent-factory@latest skills add nextjs e2e
+```
+
+Cập nhật template khi có phiên bản mới. File bạn chưa sửa được cập nhật; file đã sửa được ghi thành `*.new`; `.team/` không bao giờ bị đụng tới:
+
+```bash
+npx @mrt98dev/claude-agent-factory@latest update
+```
+
+Bật thêm thành phần sau khi đã cài, ví dụ DevOps:
+
+```bash
+npx @mrt98dev/claude-agent-factory@latest update --with-devops
+```
+
+> Luôn dùng `@latest` với `npx`, vì npx có thể dùng lại bản cũ trong cache.
+
+Mọi lệnh đều nhận thư mục dự án làm tham số, hoặc `--dir <path>` (mặc định là thư mục hiện tại).
 
 ## Lệnh & tuỳ chọn CLI
 
@@ -193,10 +259,54 @@ Bạn cũng có thể dùng [skills.sh](https://skills.sh) (`npx skills add owne
   claude plugin install typesafe@typesafe-ai
   ```
 
-## Phát triển
+## Phát triển & phát hành
+
+Chạy CLI từ source trên máy:
+
+```bash
+npm link
+```
 
 ```bash
 npm test
 ```
 
-Test kiểm tra frontmatter mọi template, registry, init/update/dry-run/merge, Working language, devops/notify, format hook, `skills add` (với git repo cục bộ giả lập), doctor và hai hook.
+Test kiểm tra frontmatter mọi template, registry, init/update/dry-run/merge, Working language, devops/notify, format hook, `skills add` (với git repo cục bộ giả lập), doctor và các hook.
+
+### Phát hành lên npm (từ máy)
+
+Đăng nhập npm (chỉ cần làm một lần):
+
+```bash
+npm login
+```
+
+Xem trước những file sẽ được đóng gói. Chỉ có `bin/`, `templates/`, `README.md` và `package.json`:
+
+```bash
+npm pack --dry-run
+```
+
+Tăng version: lệnh này sửa `package.json`, tạo commit và tag `vX.Y.Z`. Dùng `minor` hoặc `major` khi cần:
+
+```bash
+npm version patch
+```
+
+Publish. `prepublishOnly` tự chạy `npm test` trước và dừng nếu test lỗi; `publishConfig.access` đã đặt `public` cho package scoped. Nếu tài khoản bật 2FA, npm sẽ hỏi mã OTP:
+
+```bash
+npm publish
+```
+
+Đẩy commit và tag lên GitHub:
+
+```bash
+git push --follow-tags
+```
+
+Kiểm tra bản vừa phát hành:
+
+```bash
+npm view @mrt98dev/claude-agent-factory version
+```

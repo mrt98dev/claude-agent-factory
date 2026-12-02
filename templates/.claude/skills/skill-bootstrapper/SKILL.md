@@ -13,7 +13,7 @@ Use only after the User has chosen the stack.
 2. Read `registry.json` next to this file. For each pack whose `match` keywords fit the chosen stack and that is not installed yet, recommend it to the PM with:
    - pack id, tier (`official` / `community`), source repo, license, and which skills it installs,
    - warnings for packs containing scripts (`hasScripts: true`),
-   - the exact command for the **User** to run: `init-agents skills add <pack>` (or `npx github:<owner>/claude-agent-factory skills add <pack>` if the CLI is not installed globally).
+   - the exact command for the **User** to run: `npx @mrt98dev/claude-agent-factory@latest skills add <pack>` (or `init-agents skills add <pack>` if the CLI is installed globally).
    Never install third-party skills yourself — the User must approve and run the command.
 3. Only if neither an installed skill nor a registry pack covers the stack: create `.claude/skills/<new-skill>/SKILL.md`:
    - `---` must be the very first line; frontmatter has `name` (same as the folder), `description` in single quotes, `allowed-tools`.

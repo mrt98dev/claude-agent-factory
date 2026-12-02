@@ -20,6 +20,10 @@ const PROFILES = {
   quality: { pm: 'opus', 'tech-lead': 'opus', 'be-lead': 'opus', 'fe-lead': 'opus', 'ba-lead': 'opus', 'design-lead': 'opus', 'qa-lead': 'opus', 'be-dev': 'opus', 'fe-dev': 'opus', 'qa-tester': 'sonnet', 'code-reviewer': 'opus', 'devops-lead': 'opus' },
   budget: { pm: 'sonnet', 'tech-lead': 'sonnet', 'be-lead': 'sonnet', 'fe-lead': 'sonnet', 'ba-lead': 'sonnet', 'design-lead': 'haiku', 'qa-lead': 'sonnet', 'be-dev': 'haiku', 'fe-dev': 'haiku', 'qa-tester': 'haiku', 'code-reviewer': 'sonnet', 'devops-lead': 'sonnet' },
 };
+// Lệnh hiển thị trong gợi ý: tên bin đang chạy nếu cài toàn cục, ngược lại là dạng npx.
+const CMD = /^(init-agents|claude-agent-factory)$/.test(path.basename(process.argv[1] || '')) && !/[\\/]_npx[\\/]/.test(process.argv[1] || '')
+  ? path.basename(process.argv[1])
+  : `npx ${PKG.name}@latest`;
 const ADVISOR_MODELS = ['fable', 'opus', 'sonnet', 'haiku'];
 // Tuỳ chọn được ghi vào manifest để "update" dùng lại.
 const REMEMBERED = ['profile', 'stack', 'worktree', 'advisor', 'devops', 'notify'];
@@ -30,13 +34,14 @@ ${PKG.name} v${PKG.version}
 Khởi tạo nhà máy Agent phân cấp (PM → Lead → Worker) cho Claude Code.
 
 Cách dùng:
-  init-agents [lệnh] [thư-mục] [tuỳ chọn]
+  npx @mrt98dev/claude-agent-factory@latest [lệnh] [thư-mục] [tuỳ chọn]
+  init-agents [lệnh] [thư-mục] [tuỳ chọn]        (khi đã cài: npm i -g @mrt98dev/claude-agent-factory)
 
 Lệnh:
   init                 (mặc định) Cài template vào dự án. Bỏ qua file đã tồn tại.
   update               Cập nhật template: ghi đè file bạn CHƯA sửa, file đã sửa ghi thành
                        <file>.new. Dùng lại profile/stack/worktree/advisor/devops/notify đã chọn.
-                       Bật thêm thành phần sau này: init-agents update --with-devops
+                       Bật thêm thành phần sau này: update --with-devops
                        Không bao giờ đụng tới .team/.
   doctor               Kiểm tra cấu hình đã cài (frontmatter, settings, hooks, git).
   list                 Liệt kê agents, skills, stack và profile có sẵn.
@@ -95,7 +100,7 @@ function parseArgs(argv) {
     if (sub === 'add') {
       o.cmd = 'skills-add';
       o.packs = rest.splice(0);
-      if (!o.packs.length) fail('Thiếu tên gói. Vd: init-agents skills add nextjs');
+      if (!o.packs.length) fail(`Thiếu tên gói. Vd: ${CMD} skills add nextjs`);
     }
   }
   if (rest[0]) o.dir = path.resolve(rest[0]);
@@ -114,7 +119,7 @@ function resolveOptions(o, manifest) {
 }
 
 function fail(msg) {
-  console.error(`✖ ${msg}\n  Chạy "init-agents --help" để xem hướng dẫn.`);
+  console.error(`✖ ${msg}\n  Chạy "${CMD} --help" để xem hướng dẫn.`);
   process.exit(1);
 }
 
@@ -331,7 +336,7 @@ function install(o) {
 
   if (o.officialSkills) {
     if (!o.stack || o.stack.includes('none')) {
-      console.log('\n⚠ --official-skills cần --stack để biết tải gói nào. Xem: init-agents skills');
+      console.log(`\n⚠ --official-skills cần --stack để biết tải gói nào. Xem: ${CMD} skills`);
     } else {
       const packs = matchPacks(o.stack);
       if (!packs.length) console.log(`\nKhông có gói skill chính thống nào khớp stack: ${o.stack.join(', ')}`);
@@ -389,7 +394,7 @@ function listPacks() {
     console.log(`  ${''.padEnd(14)} nguồn: ${srcs.map((s) => `${s.repo}@${s.ref.slice(0, 7)} (${s.license})`).join(', ')}`);
     console.log(`  ${''.padEnd(14)} skills: ${p.skills.map((s) => path.basename(s.path)).join(', ')}\n`);
   }
-  console.log('Cài: init-agents skills add <gói...>   (vd: init-agents skills add nextjs e2e)');
+  console.log(`Cài: ${CMD} skills add <gói...>   (vd: ${CMD} skills add nextjs e2e)`);
   console.log('Hãy đọc nội dung skill trước khi dùng — skill bên thứ ba chạy với quyền của bạn.');
 }
 
@@ -427,7 +432,7 @@ function copyDir(src, dest) {
 function addSkills(o) {
   if (!fs.existsSync(o.dir)) fail(`Thư mục không tồn tại: ${o.dir}`);
   const reg = loadRegistry();
-  for (const id of o.packs) if (!reg.packs[id]) fail(`Không có gói "${id}". Xem: init-agents skills`);
+  for (const id of o.packs) if (!reg.packs[id]) fail(`Không có gói "${id}". Xem: ${CMD} skills`);
   const manifest = readManifest(o.dir);
   manifest.skills = manifest.skills || {};
   const skillsDir = path.join(o.dir, '.claude', 'skills');
@@ -521,7 +526,7 @@ function doctor(o) {
 
   const agentsDir = path.join(dir, '.claude', 'agents');
   const agents = exists('.claude/agents') ? fs.readdirSync(agentsDir).filter((f) => f.endsWith('.md')) : [];
-  if (!agents.length) problems.push('Không tìm thấy .claude/agents/*.md — chạy init-agents trước.');
+  if (!agents.length) problems.push(`Không tìm thấy .claude/agents/*.md — chạy ${CMD} trước.`);
   const names = new Set();
   for (const f of agents) {
     const md = fs.readFileSync(path.join(agentsDir, f), 'utf8');
@@ -587,7 +592,7 @@ function list() {
   console.log(`Agents (${ag.length}): ${ag.join(', ')}`);
   console.log(`Skills (${sk.length - stackSkills().length}): ${sk.filter((s) => !s.startsWith('stack-')).join(', ')}`);
   console.log(`Stack skills: ${stackSkills().join(', ')}`);
-  console.log(`Gói chính thống: ${Object.keys(loadRegistry().packs).join(', ')}  (init-agents skills)`);
+  console.log(`Gói chính thống: ${Object.keys(loadRegistry().packs).join(', ')}  (${CMD} skills)`);
   console.log(`Profiles: ${Object.keys(PROFILES).join(', ')}`);
 }
 

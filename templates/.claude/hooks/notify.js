@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Notification hook (opt-in via `init-agents --notify`): show a desktop notification when Claude
+// Notification hook (opt-in via the `--notify` install flag): show a desktop notification when Claude
 // is waiting for the User (permission prompt or idle input). macOS: osascript, Linux: notify-send,
 // otherwise a terminal bell. Never blocks.
 const { spawnSync } = require('child_process');

@@ -1,5 +1,5 @@
 {
-  "_comment": "Curated skill packs from official / well-known sources, pinned to a commit. Install with: init-agents skills add <pack>. Review each skill before installing — third-party skills run with your permissions.",
+  "_comment": "Curated skill packs from official / well-known sources, pinned to a commit. Install with: npx @mrt98dev/claude-agent-factory@latest skills add <pack>. Review each skill before installing — third-party skills run with your permissions.",
   "sources": {
     "vercel": { "repo": "vercel-labs/agent-skills", "ref": "5a37a6329fbad3666c3207392a6a7c0110e92efb", "license": "MIT", "tier": "official" },
     "anthropic": { "repo": "anthropics/skills", "ref": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba", "license": "Apache-2.0 (per skill LICENSE.txt)", "tier": "official" },
