@@ -1,6 +1,6 @@
 {
   "name": "@mrt98dev/claude-agent-factory",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "CLI Starter Kit triển khai nhà máy Agent phân cấp (PM → Lead → Worker) cho Claude Code, kèm Core Skills brainstorm, quy trình team và các Tech Stack phổ biến",
   "homepage": "https://github.com/mrt98dev/claude-agent-factory#readme",
   "repository": {
